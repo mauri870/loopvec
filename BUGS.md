@@ -90,7 +90,7 @@ become several times slower and much noisier. Set `GODEBUG=asyncpreemptoff=1` wh
 comparing a scalar and a simd build; otherwise the rows that were not rewritten look like
 regressions.
 
-Tip saves only the vector registers in use since `29d9d6662b` (CL 866014, re-landed after
+Tip saves only the vector registers in use since `29d9d6662b` (CL 866025, re-landed after
 a first version was reverted). On tip `2f2558f561` (2026-11-26) a scalar `Scan` loop in a
 binary built with `GOEXPERIMENT=simd` takes 531 to 540 ns, against 530 to 554 ns with
 `GODEBUG=asyncpreemptoff=1`; before the fix it took 1.3 to 1.4 us. The setting is still
