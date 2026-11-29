@@ -22,11 +22,11 @@ func UsesReservedNames(fn *ast.FuncDecl) bool {
 }
 
 // emittedNames are the predeclared and package names the rewritten code uses:
-// len, min, max and copy, uint64 for shift counts, the element types of
+// len, min, max, copy and nil, uint64 for shift counts, the element types of
 // reductions (byte and rune among them, as go/types spells those), and the
 // simd and unsafe packages.
 var emittedNames = []string{
-	"len", "min", "max", "copy", "uint64",
+	"len", "min", "max", "copy", "nil", "uint64",
 	"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "float32", "float64",
 	"byte", "rune",
 	"simd", "unsafe",

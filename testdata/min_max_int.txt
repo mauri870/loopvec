@@ -60,18 +60,15 @@ import (
 
 func ReluInt32s(dst, a []int32) {
 	_vcInt32s0 := simd.BroadcastInt32s(0)
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = max(a[i], 0)
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Max(_vcInt32s0).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v1.Max(_vcInt32s0).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = max(a[i], 0)
 		}
 	}
 }
@@ -79,37 +76,30 @@ func ReluInt32s(dst, a []int32) {
 func ClampInt32s(dst, a []int32, lo, hi int32) {
 	_vcAInt32s1 := simd.BroadcastInt32s(lo)
 	_vcBInt32s1 := simd.BroadcastInt32s(hi)
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = min(max(a[i], lo), hi)
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Max(_vcAInt32s1).Min(_vcBInt32s1).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v1.Max(_vcAInt32s1).Min(_vcBInt32s1).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = min(max(a[i], lo), hi)
 		}
 	}
 }
 
 func MinUint8s(dst, a, b []uint8) {
-	if _loopvecOverlap(dst, a) || _loopvecOverlap(dst, b) {
-		for i := range dst {
-			dst[i] = min(a[i], b[i])
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadUint8sPart(a[_i:])
+			_v2, _ := simd.LoadUint8sPart(b[_i:])
+			_v1.Min(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadUint8sPart(a[_i:])
-				_v2, _ := simd.LoadUint8sPart(b[_i:])
-				_v1.Min(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = min(a[i], b[i])
 		}
 	}
 }

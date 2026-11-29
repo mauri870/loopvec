@@ -1472,12 +1472,21 @@ func (l *lowerer) fieldRef(sel *ast.SelectorExpr) (*Ref, bool) {
 		return nil, false
 	}
 	var root ast.Expr = sel
+	var pointers []string
 	for {
 		step, isSel := root.(*ast.SelectorExpr)
 		if !isSel {
 			break
 		}
-		if selection := l.info.Selections[step]; selection == nil || selection.Kind() != types.FieldVal {
+		selection := l.info.Selections[step]
+		if selection == nil || selection.Kind() != types.FieldVal {
+			return nil, false
+		}
+		recv := selection.Recv()
+		if _, ok := recv.Underlying().(*types.Pointer); ok {
+			pointers = append([]string{types.ExprString(step.X)}, pointers...)
+		}
+		if embedsPointer(recv, selection.Index()) {
 			return nil, false
 		}
 		root = step.X
@@ -1511,7 +1520,22 @@ func (l *lowerer) fieldRef(sel *ast.SelectorExpr) (*Ref, bool) {
 		name = fmt.Sprintf("_s%d_%s", n, strings.ReplaceAll(path, ".", "_"))
 	}
 	l.names[name] = key
-	return &Ref{Name: name, Src: path, Obj: v, Elem: slice.Elem()}, true
+	return &Ref{Name: name, Src: path, Pointers: pointers, Obj: v, Elem: slice.Elem()}, true
+}
+
+// embedsPointer reports whether the field index selects from t is promoted through an
+// embedded pointer, which the source does not name and may be nil.
+func embedsPointer(t types.Type, index []int) bool {
+	for _, i := range index[:len(index)-1] {
+		if pointer, ok := t.Underlying().(*types.Pointer); ok {
+			t = pointer.Elem()
+		}
+		t = t.Underlying().(*types.Struct).Field(i).Type()
+		if _, ok := t.Underlying().(*types.Pointer); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *lowerer) ref(ident *ast.Ident) *Ref {

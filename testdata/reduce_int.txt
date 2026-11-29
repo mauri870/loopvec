@@ -158,8 +158,7 @@ func Sum(a []int32, init int32) int32 {
 // A range value variable, and a fold written acc = acc op x.
 func Dot(a, b []uint16) uint16 {
 	var d uint16
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 128 {
@@ -180,6 +179,10 @@ func Dot(a, b []uint16) uint16 {
 				v := a[i]
 				d = d + v*b[i]
 			}
+		}
+	} else {
+		for i, v := range a {
+			d = d + v*b[i]
 		}
 	}
 	return d
@@ -259,8 +262,7 @@ func And(a []uint8) uint8 {
 
 func Xor(a, b []uint64) uint64 {
 	var x uint64
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 32 {
@@ -280,6 +282,10 @@ func Xor(a, b []uint64) uint64 {
 			for i := _i; i < len(a); i++ {
 				x = x ^ (a[i] + b[i])
 			}
+		}
+	} else {
+		for i := range a {
+			x = x ^ (a[i] + b[i])
 		}
 	}
 	return x
@@ -312,8 +318,7 @@ func Product(a []uint32) uint32 {
 // The limit is an int variable, and the loop runs backwards.
 func SumN(a []int64, n int) int64 {
 	var sum int64
-	if n > 0 {
-		_ = a[n-1]
+	if n > 0 && n <= len(a) {
 		{
 			_i := 0
 			if n >= 32 {
@@ -332,6 +337,10 @@ func SumN(a []int64, n int) int64 {
 			for i := _i; i < n; i++ {
 				sum += a[i]
 			}
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			sum += a[i]
 		}
 	}
 	return sum
@@ -365,36 +374,33 @@ func SumReverse(a []int16) int16 {
 func SumAndScale(dst, a []int32) int32 {
 	var sum int32
 	_vcInt32s9_1 := simd.BroadcastInt32s(3)
-	if _loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		{
+			_i := 0
+			if len(dst) >= 64 {
+				_a1 := simd.BroadcastInt32s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= len(dst); _i += _lanes {
+					_v1 := simd.LoadInt32s(a[_i:])
+					_v1.Mul(_vcInt32s9_1).Store(dst[_i:])
+					_v2 := simd.LoadInt32s(dst[_i:])
+					_a1 = _a1.Add(_v2)
+				}
+				var _buf1 [16]int32
+				_a1.Store(_buf1[:])
+				for _, _x := range _buf1[:_lanes] {
+					sum = sum + _x
+				}
+			}
+			for i := _i; i < len(dst); i++ {
+				dst[i] = a[i] * 3
+				sum += dst[i]
+			}
+		}
+	} else {
 		for i := range dst {
 			dst[i] = a[i] * 3
 			sum += dst[i]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			{
-				_i := 0
-				if len(dst) >= 64 {
-					_a1 := simd.BroadcastInt32s(0)
-					_lanes := _a1.Len()
-					for ; _i+_lanes <= len(dst); _i += _lanes {
-						_v1 := simd.LoadInt32s(a[_i:])
-						_v1.Mul(_vcInt32s9_1).Store(dst[_i:])
-						_v2 := simd.LoadInt32s(dst[_i:])
-						_a1 = _a1.Add(_v2)
-					}
-					var _buf1 [16]int32
-					_a1.Store(_buf1[:])
-					for _, _x := range _buf1[:_lanes] {
-						sum = sum + _x
-					}
-				}
-				for i := _i; i < len(dst); i++ {
-					dst[i] = a[i] * 3
-					sum += dst[i]
-				}
-			}
 		}
 	}
 	return sum
@@ -474,8 +480,7 @@ func Sum(a []int32, init int32) int32 {
 // A range value variable, and a fold written acc = acc op x.
 func Dot(a, b []uint16) uint16 {
 	var d uint16
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 128 {
@@ -492,6 +497,10 @@ func Dot(a, b []uint16) uint16 {
 				v := a[i]
 				d = d + v*b[i]
 			}
+		}
+	} else {
+		for i, v := range a {
+			d = d + v*b[i]
 		}
 	}
 	return d
@@ -571,8 +580,7 @@ func And(a []uint8) uint8 {
 
 func Xor(a, b []uint64) uint64 {
 	var x uint64
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 32 {
@@ -592,6 +600,10 @@ func Xor(a, b []uint64) uint64 {
 			for i := _i; i < len(a); i++ {
 				x = x ^ (a[i] + b[i])
 			}
+		}
+	} else {
+		for i := range a {
+			x = x ^ (a[i] + b[i])
 		}
 	}
 	return x
@@ -624,8 +636,7 @@ func Product(a []uint32) uint32 {
 // The limit is an int variable, and the loop runs backwards.
 func SumN(a []int64, n int) int64 {
 	var sum int64
-	if n > 0 {
-		_ = a[n-1]
+	if n > 0 && n <= len(a) {
 		{
 			_i := 0
 			if n >= 32 {
@@ -644,6 +655,10 @@ func SumN(a []int64, n int) int64 {
 			for i := _i; i < n; i++ {
 				sum += a[i]
 			}
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			sum += a[i]
 		}
 	}
 	return sum
@@ -673,32 +688,29 @@ func SumReverse(a []int16) int16 {
 func SumAndScale(dst, a []int32) int32 {
 	var sum int32
 	_vcInt32s9_1 := simd.BroadcastInt32s(3)
-	if _loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		{
+			_i := 0
+			if len(dst) >= 64 {
+				_a1 := simd.BroadcastInt32s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= len(dst); _i += _lanes {
+					_v1 := simd.LoadInt32s(a[_i:])
+					_v1.Mul(_vcInt32s9_1).Store(dst[_i:])
+					_v2 := simd.LoadInt32s(dst[_i:])
+					_a1 = _a1.Add(_v2)
+				}
+				sum = sum + _a1.ReduceSum()
+			}
+			for i := _i; i < len(dst); i++ {
+				dst[i] = a[i] * 3
+				sum += dst[i]
+			}
+		}
+	} else {
 		for i := range dst {
 			dst[i] = a[i] * 3
 			sum += dst[i]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			{
-				_i := 0
-				if len(dst) >= 64 {
-					_a1 := simd.BroadcastInt32s(0)
-					_lanes := _a1.Len()
-					for ; _i+_lanes <= len(dst); _i += _lanes {
-						_v1 := simd.LoadInt32s(a[_i:])
-						_v1.Mul(_vcInt32s9_1).Store(dst[_i:])
-						_v2 := simd.LoadInt32s(dst[_i:])
-						_a1 = _a1.Add(_v2)
-					}
-					sum = sum + _a1.ReduceSum()
-				}
-				for i := _i; i < len(dst); i++ {
-					dst[i] = a[i] * 3
-					sum += dst[i]
-				}
-			}
 		}
 	}
 	return sum

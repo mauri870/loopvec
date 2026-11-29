@@ -63,55 +63,41 @@ package test
 import "unsafe"
 
 func Copy(dst, src []float32) {
-	if _loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
+		copy(dst, src)
+	} else {
 		for i := range dst {
 			dst[i] = src[i]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = src[len(dst)-1]
-			copy(dst, src)
 		}
 	}
 }
 
 func CopyRangeValue(dst, src []int32) {
-	if _loopvecOverlap(dst, src, 0, len(src), 0, len(src)) {
+	if !_loopvecOverlap(dst, src, 0, len(src), 0, len(src)) && len(src) <= len(dst) {
+		copy(dst[:len(src)], src)
+	} else {
 		for i, v := range src {
 			dst[i] = v
-		}
-	} else {
-		if len(src) > 0 {
-			_ = dst[len(src)-1]
-			_ = src[len(src)-1]
-			copy(dst[:len(src)], src)
 		}
 	}
 }
 
 func CopyBounded(dst, src []byte, n int) {
-	if _loopvecOverlap(dst, src, 0, n, 0, n) {
+	if !_loopvecOverlap(dst, src, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(src) {
+		copy(dst[:n], src)
+	} else {
 		for i := 0; i < n; i++ {
 			dst[i] = src[i]
-		}
-	} else {
-		if n > 0 {
-			_ = dst[n-1]
-			_ = src[n-1]
-			copy(dst[:n], src)
 		}
 	}
 }
 
 func CopyReverse(dst, src []uint16) {
-	if _loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
+		copy(dst, src)
+	} else {
 		for i := len(dst) - 1; i >= 0; i-- {
 			dst[i] = src[i]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = src[len(dst)-1]
-			copy(dst, src)
 		}
 	}
 }

@@ -122,7 +122,15 @@ func HardSwish(dst, x []float32) {
 	_vcFloat32s0_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s0_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s0_4 := simd.BroadcastFloat32s(6)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(x[_i:])
+			_t1 := _v1.Add(_vcFloat32s0_1)
+			_t2 := _vcFloat32s0_2.IfElse(_t1.Less(_vcFloat32s0_2), _vcFloat32s0_4.IfElse(_t1.Greater(_vcFloat32s0_4), _t1))
+			_v1.Mul(_t2).Div(_vcFloat32s0_4).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			t := x[i] + 3
 			if t < 0 {
@@ -132,17 +140,6 @@ func HardSwish(dst, x []float32) {
 			}
 			dst[i] = x[i] * t / 6
 		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(x[_i:])
-				_t1 := _v1.Add(_vcFloat32s0_1)
-				_t2 := _vcFloat32s0_2.IfElse(_t1.Less(_vcFloat32s0_2), _vcFloat32s0_4.IfElse(_t1.Greater(_vcFloat32s0_4), _t1))
-				_v1.Mul(_t2).Div(_vcFloat32s0_4).StorePart(dst[_i:])
-				_i += _n
-			}
-		}
 	}
 }
 
@@ -150,7 +147,16 @@ func HardSigmoid(dst, x []float32) {
 	_vcFloat32s1_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s1_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s1_4 := simd.BroadcastFloat32s(6)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(x[_i:])
+			_t1 := _v1.Add(_vcFloat32s1_1)
+			_t2 := _vcFloat32s1_2.IfElse(_t1.Less(_vcFloat32s1_2), _t1)
+			_t3 := _vcFloat32s1_4.IfElse(_t2.Greater(_vcFloat32s1_4), _t2)
+			_t3.Div(_vcFloat32s1_4).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			t := x[i] + 3
 			if t < 0 {
@@ -161,25 +167,21 @@ func HardSigmoid(dst, x []float32) {
 			}
 			dst[i] = t / 6
 		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(x[_i:])
-				_t1 := _v1.Add(_vcFloat32s1_1)
-				_t2 := _vcFloat32s1_2.IfElse(_t1.Less(_vcFloat32s1_2), _t1)
-				_t3 := _vcFloat32s1_4.IfElse(_t2.Greater(_vcFloat32s1_4), _t2)
-				_t3.Div(_vcFloat32s1_4).StorePart(dst[_i:])
-				_i += _n
-			}
-		}
 	}
 }
 
 func ClampInt(dst, x []int32, lo, hi int32) {
 	_vcInt32s2_1 := simd.BroadcastInt32s(lo)
 	_vcInt32s2_3 := simd.BroadcastInt32s(hi)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(x[_i:])
+			_t1 := _v1
+			_t2 := _vcInt32s2_1.IfElse(_t1.Less(_vcInt32s2_1), _vcInt32s2_3.IfElse(_t1.Greater(_vcInt32s2_3), _t1))
+			_t2.StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			t := x[i]
 			if t < lo {
@@ -188,17 +190,6 @@ func ClampInt(dst, x []int32, lo, hi int32) {
 				t = hi
 			}
 			dst[i] = t
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(x[_i:])
-				_t1 := _v1
-				_t2 := _vcInt32s2_1.IfElse(_t1.Less(_vcInt32s2_1), _vcInt32s2_3.IfElse(_t1.Greater(_vcInt32s2_3), _t1))
-				_t2.StorePart(dst[_i:])
-				_i += _n
-			}
 		}
 	}
 }
@@ -211,24 +202,21 @@ func SiLUSoftsign(dst, x []float32) {
 	_vcFloat32s3_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s3_2 := simd.BroadcastFloat32s(0.5)
 	_vcFloat32s3_3 := simd.BroadcastFloat32s(1)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(x[_i:])
+			_t1 := _v1
+			_t2 := _t1.Neg().IfElse(_t1.Less(_vcFloat32s3_1), _t1)
+			_v1.Mul(_vcFloat32s3_2).Div(_t2.Add(_vcFloat32s3_3)).Add(_vcFloat32s3_2).Mul(_v1).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			a := x[i]
 			if a < 0 {
 				a = -a
 			}
 			dst[i] = x[i] * (0.5 + 0.5*x[i]/(1+a))
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(x[_i:])
-				_t1 := _v1
-				_t2 := _t1.Neg().IfElse(_t1.Less(_vcFloat32s3_1), _t1)
-				_v1.Mul(_vcFloat32s3_2).Div(_t2.Add(_vcFloat32s3_3)).Add(_vcFloat32s3_2).Mul(_v1).StorePart(dst[_i:])
-				_i += _n
-			}
 		}
 	}
 }
@@ -239,7 +227,16 @@ func SiLUCubic(dst, x []float32) {
 	_vcFloat32s4_5 := simd.BroadcastFloat32s(48)
 	_vcFloat32s4_6 := simd.BroadcastFloat32s(4)
 	_vcFloat32s4_7 := simd.BroadcastFloat32s(0.5)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(x[_i:])
+			_t1 := _v1
+			_t2 := _vcFloat32s4_1.IfElse(_t1.Less(_vcFloat32s4_1), _vcFloat32s4_3.IfElse(_t1.Greater(_vcFloat32s4_3), _t1))
+			_t3 := _t2.Div(_vcFloat32s4_6).Add(_vcFloat32s4_7).Sub(_t2.Mul(_t2).Mul(_t2).Div(_vcFloat32s4_5))
+			_v1.Mul(_t3).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			c := x[i]
 			if c < -2 {
@@ -249,18 +246,6 @@ func SiLUCubic(dst, x []float32) {
 			}
 			s := 0.5 + c/4 - c*c*c/48
 			dst[i] = x[i] * s
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(x[_i:])
-				_t1 := _v1
-				_t2 := _vcFloat32s4_1.IfElse(_t1.Less(_vcFloat32s4_1), _vcFloat32s4_3.IfElse(_t1.Greater(_vcFloat32s4_3), _t1))
-				_t3 := _t2.Div(_vcFloat32s4_6).Add(_vcFloat32s4_7).Sub(_t2.Mul(_t2).Mul(_t2).Div(_vcFloat32s4_5))
-				_v1.Mul(_t3).StorePart(dst[_i:])
-				_i += _n
-			}
 		}
 	}
 }
@@ -272,7 +257,16 @@ func Mixed(dst, x []float64) {
 	_vcFloat64s5_3 := simd.BroadcastFloat64s(10)
 	_vcFloat64s5_4 := simd.BroadcastFloat64s(100)
 	_vcFloat64s5_5 := simd.BroadcastFloat64s(-10)
-	if _loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat64sPart(x[_i:])
+			_t1 := _v1.Mul(_vcFloat64s5_1)
+			_t2 := _t1.Add(_vcFloat64s5_2)
+			_t3 := _t1.Sub(_t2).IfElse(_t2.Greater(_vcFloat64s5_3).And(_t1.Less(_vcFloat64s5_4)), _t1.Neg().IfElse(_t2.Less(_vcFloat64s5_5), _t1))
+			_t3.Add(_t2).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range dst {
 			a := x[i] * 2
 			b := a + 1
@@ -282,18 +276,6 @@ func Mixed(dst, x []float64) {
 				a = -a
 			}
 			dst[i] = a + b
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = x[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat64sPart(x[_i:])
-				_t1 := _v1.Mul(_vcFloat64s5_1)
-				_t2 := _t1.Add(_vcFloat64s5_2)
-				_t3 := _t1.Sub(_t2).IfElse(_t2.Greater(_vcFloat64s5_3).And(_t1.Less(_vcFloat64s5_4)), _t1.Neg().IfElse(_t2.Less(_vcFloat64s5_5), _t1))
-				_t3.Add(_t2).StorePart(dst[_i:])
-				_i += _n
-			}
 		}
 	}
 }

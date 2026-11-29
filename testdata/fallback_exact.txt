@@ -1,0 +1,1013 @@
+# The vector code runs only where the loop's indexes are in range and the slices do
+# not overlap; otherwise the original loop runs. A panic then leaves behind exactly
+# what it left in the scalar program (elements stored, sums so far, the index in the
+# message), and a limit that wraps around does not turn a panic into an empty loop.
+# A goto over the loop must not jump over a variable the rewrite declares.
+
+# The scalar program is the reference behavior.
+exec go run ./testmain
+cmp stdout testmain/output
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+cmpenv stderr stderr.want
+cmp ops_simd.go ops_simd.go.want
+cmp ops.go ops.go.guarded
+
+# The simd build must behave identically.
+env GOEXPERIMENT=simd
+exec go run ./testmain
+cmp stdout testmain/output
+
+-- go.mod --
+module example.com/test
+
+go 1.27.4
+-- ops.go --
+package test
+
+// The partial fold is visible to a deferred function.
+func SumN(a []int32, n int, s *int32) {
+	var sum int32
+	defer func() { *s = sum }()
+	for i := 0; i < n; i++ {
+		sum ^= a[i]
+	}
+}
+
+func Short(dst, a []int32) {
+	for i := range dst {
+		dst[i] = a[i] + 1
+	}
+}
+
+func From(dst, a []int32, lo, hi int) {
+	for i := lo; i < hi; i++ {
+		dst[i] = a[i] + 2
+	}
+}
+
+// n-1 wraps around for the smallest int.
+func Inclusive(dst, a []int32, n int) {
+	for i := 0; i <= n-1; i++ {
+		dst[i] = a[i] + 3
+	}
+}
+
+func Inclusive2(dst, a []int32, n int) {
+	for i := 0; i <= n-3; i++ {
+		dst[i] = a[i] + 4
+	}
+}
+
+func Down(dst, a []int32, n int) {
+	for i := n - 1; i >= 0; i-- {
+		dst[i] = a[i] + 5
+	}
+}
+
+func Offset(dst, a []int32, off int) {
+	for i := range dst {
+		dst[i] = a[i+off] + 6
+	}
+}
+
+func OffsetFrom(dst, a []int32, lo, hi, off int) {
+	for i := lo; i < hi; i++ {
+		dst[i] = a[i+off] + 7
+	}
+}
+
+func Back(dst, a []int32, lo int) {
+	for i := lo; i < len(dst); i++ {
+		dst[i] = a[i-2] + 8
+	}
+}
+
+func Copy(dst, a []int32) {
+	for i := range dst {
+		dst[i] = a[i]
+	}
+}
+
+type T struct{ A []int32 }
+
+func Field(dst []int32, t *T, n int) {
+	for i := 0; i <= n-1; i++ {
+		dst[i] = t.A[i] + 9
+	}
+}
+
+// The first statement has stored when the second reaches a nil pointer, a short slice
+// or a field of one.
+func FieldLater(dst, d2 []int32, t *T) {
+	for i := range dst {
+		dst[i] = int32(len(dst))
+		d2[i] = t.A[i] + 1
+	}
+}
+
+type Deep struct{ P *T }
+
+func DeepLater(dst, d2 []int32, d *Deep, n int) {
+	for i := 0; i < n; i++ {
+		dst[i] = 10
+		d2[i] = d.P.A[i] + 1
+	}
+}
+
+type Embeds struct{ *T }
+
+func Embedded(dst, d2 []int32, e *Embeds) {
+	for i := range dst {
+		dst[i] = 11
+		d2[i] = e.A[i] + 1
+	}
+}
+
+func Two(dst, d2, a, b []int32) {
+	for i := len(dst) - 1; i >= 0; i-- {
+		dst[i] = a[i] + 12
+		d2[i] = b[i] + 13
+	}
+}
+
+func FoldAndStore(dst, a, b []int32, x *int32) {
+	var fold int32
+	defer func() { *x = fold }()
+	for i := range dst {
+		dst[i] = a[i] + 1
+		fold ^= b[i]
+	}
+}
+
+func Goto(dst, a []int32, k int32, skip bool) {
+	if skip {
+		goto done
+	}
+	for i := range dst {
+		dst[i] = a[i] * k
+	}
+done:
+	println()
+}
+-- testmain/main.go --
+package main
+
+import (
+	"fmt"
+	"math"
+
+	"example.com/test"
+)
+
+const size = 100
+
+func try(name string, f func(dst []int32)) {
+	dst := make([]int32, size)
+	defer func() {
+		r := recover()
+		h := int64(0)
+		for i, v := range dst {
+			h += int64(v) * int64(i+1)
+		}
+		fmt.Println(name, h, r)
+	}()
+	f(dst)
+}
+
+func main() {
+	a := make([]int32, size)
+	for i := range a {
+		a[i] = int32(i*7%31 + 1)
+	}
+	for _, n := range []int{0, 1, 63, 64, 99, size, size + 1, 1000, -1, math.MinInt, math.MinInt + 1, math.MaxInt} {
+		for _, f := range []struct {
+			name string
+			f    func(dst []int32)
+		}{
+			{"sum", func(dst []int32) { test.SumN(a, n, &dst[0]) }},
+			{"inclusive", func(dst []int32) { test.Inclusive(dst, a, n) }},
+			{"inclusive2", func(dst []int32) { test.Inclusive2(dst, a, n) }},
+			{"down", func(dst []int32) { test.Down(dst, a, n) }},
+			{"from0", func(dst []int32) { test.From(dst, a, 0, n) }},
+			{"from5", func(dst []int32) { test.From(dst, a, 5, n) }},
+			{"from-1", func(dst []int32) { test.From(dst, a, -1, n) }},
+			{"to50", func(dst []int32) { test.From(dst, a, n, 50) }},
+			{"offset", func(dst []int32) { test.Offset(dst[:50], a, n) }},
+			{"offset2", func(dst []int32) { test.OffsetFrom(dst, a, 3, 60, n) }},
+			{"offset3", func(dst []int32) { test.OffsetFrom(dst, a, n, 60, 1) }},
+			{"back", func(dst []int32) { test.Back(dst, a, n) }},
+			{"field", func(dst []int32) { test.Field(dst, &test.T{}, n) }},
+			{"field2", func(dst []int32) { test.Field(dst, &test.T{A: a}, n) }},
+			{"fieldnil", func(dst []int32) { test.Field(dst, nil, n) }},
+		} {
+			try(fmt.Sprint(f.name, " ", n), f.f)
+		}
+	}
+	for _, n := range []int{0, 1, 40, 70, size} {
+		for _, m := range []int{0, 1, 40, 70, size} {
+			try(fmt.Sprint("two ", n, m), func(dst []int32) { test.Two(dst, make([]int32, size), a[:n], a[:m]) })
+			try(fmt.Sprint("twob ", n, m), func(dst []int32) { test.Two(make([]int32, 80), dst[:m], a, a[:n]) })
+			try(fmt.Sprint("fold ", n, m), func(dst []int32) { test.FoldAndStore(dst[:90], a[:n], a[:m], &dst[90]) })
+		}
+		for _, t := range []*test.T{nil, {}, {A: a[:n]}} {
+			d2 := make([]int32, size)
+			try(fmt.Sprint("later ", n, t != nil), func(dst []int32) { test.FieldLater(dst[:80], dst[80:], t) })
+			try(fmt.Sprint("later2 ", n, t != nil), func(dst []int32) { test.FieldLater(dst, d2, t) })
+			try(fmt.Sprint("deep ", n, t != nil), func(dst []int32) { test.DeepLater(dst, d2, &test.Deep{P: t}, n) })
+			try(fmt.Sprint("embedded ", n, t != nil), func(dst []int32) { test.Embedded(dst, d2, &test.Embeds{T: t}) })
+		}
+		try(fmt.Sprint("deepnil ", n), func(dst []int32) { test.DeepLater(dst, dst, nil, n) })
+		try(fmt.Sprint("short ", n), func(dst []int32) { test.Short(dst, a[:n]) })
+		try(fmt.Sprint("copy ", n), func(dst []int32) { test.Copy(dst, a[:n]) })
+	}
+	try("goto", func(dst []int32) { test.Goto(dst, a, 3, false) })
+	try("skip", func(dst []int32) { test.Goto(dst, a, 3, true) })
+}
+-- testmain/output --
+sum 0 0 <nil>
+inclusive 0 0 <nil>
+inclusive2 0 0 <nil>
+down 0 0 <nil>
+from0 0 0 <nil>
+from5 0 0 <nil>
+from-1 0 0 runtime error: index out of range [-1]
+to50 0 22792 <nil>
+offset 0 27892 <nil>
+offset2 0 42174 <nil>
+offset3 0 42409 <nil>
+back 0 0 runtime error: index out of range [-2]
+field 0 0 <nil>
+field2 0 0 <nil>
+fieldnil 0 0 <nil>
+sum 1 1 <nil>
+inclusive 1 4 <nil>
+inclusive2 1 0 <nil>
+down 1 6 <nil>
+from0 1 3 <nil>
+from5 1 0 <nil>
+from-1 1 0 runtime error: index out of range [-1]
+to50 1 22789 <nil>
+offset 1 27610 <nil>
+offset2 1 42263 <nil>
+offset3 1 42394 <nil>
+back 1 0 runtime error: index out of range [-1]
+field 1 0 runtime error: index out of range [0] with length 0
+field2 1 10 <nil>
+fieldnil 1 0 runtime error: invalid memory address or nil pointer dereference
+sum 63 1 <nil>
+inclusive 63 38227 <nil>
+inclusive2 63 38130 <nil>
+down 63 42259 <nil>
+from0 63 36211 <nil>
+from5 63 35886 <nil>
+from-1 63 0 runtime error: index out of range [-1]
+to50 63 0 <nil>
+offset 63 15261 runtime error: index out of range [100] with length 100
+offset2 63 15818 runtime error: index out of range [100] with length 100
+offset3 63 0 <nil>
+back 63 73406 <nil>
+field 63 0 runtime error: index out of range [0] with length 0
+field2 63 50323 <nil>
+fieldnil 63 0 runtime error: invalid memory address or nil pointer dereference
+sum 64 9 <nil>
+inclusive 64 38931 <nil>
+inclusive2 64 39928 <nil>
+down 64 43091 <nil>
+from0 64 36851 <nil>
+from5 64 36526 <nil>
+from-1 64 0 runtime error: index out of range [-1]
+to50 64 0 <nil>
+offset 64 14452 runtime error: index out of range [100] with length 100
+offset2 64 14930 runtime error: index out of range [100] with length 100
+offset3 64 0 <nil>
+back 64 71294 <nil>
+field 64 0 runtime error: index out of range [0] with length 0
+field2 64 51411 <nil>
+fieldnil 64 0 runtime error: invalid memory address or nil pointer dereference
+sum 99 8 <nil>
+inclusive 99 93853 <nil>
+inclusive2 99 94678 <nil>
+down 99 103753 <nil>
+from0 99 88903 <nil>
+from5 99 88578 <nil>
+from-1 99 0 runtime error: index out of range [-1]
+to50 99 0 <nil>
+offset 99 18 runtime error: index out of range [100] with length 100
+offset2 99 0 runtime error: index out of range [102] with length 100
+offset3 99 0 <nil>
+back 99 3700 <nil>
+field 99 0 runtime error: index out of range [0] with length 0
+field2 99 123553 <nil>
+fieldnil 99 0 runtime error: invalid memory address or nil pointer dereference
+sum 100 4 <nil>
+inclusive 100 95353 <nil>
+inclusive2 100 97912 <nil>
+down 100 105453 <nil>
+from0 100 90303 <nil>
+from5 100 89978 <nil>
+from-1 100 0 runtime error: index out of range [-1]
+to50 100 0 <nil>
+offset 100 0 runtime error: index out of range [100] with length 100
+offset2 100 0 runtime error: index out of range [103] with length 100
+offset3 100 0 <nil>
+back 100 0 <nil>
+field 100 0 runtime error: index out of range [0] with length 0
+field2 100 125653 <nil>
+fieldnil 100 0 runtime error: invalid memory address or nil pointer dereference
+sum 101 4 runtime error: index out of range [100] with length 100
+inclusive 101 95353 runtime error: index out of range [100] with length 100
+inclusive2 101 98803 <nil>
+down 101 0 runtime error: index out of range [100] with length 100
+from0 101 90303 runtime error: index out of range [100] with length 100
+from5 101 89978 runtime error: index out of range [100] with length 100
+from-1 101 0 runtime error: index out of range [-1]
+to50 101 0 <nil>
+offset 101 0 runtime error: index out of range [101] with length 100
+offset2 101 0 runtime error: index out of range [104] with length 100
+offset3 101 0 <nil>
+back 101 0 <nil>
+field 101 0 runtime error: index out of range [0] with length 0
+field2 101 125653 runtime error: index out of range [100] with length 100
+fieldnil 101 0 runtime error: invalid memory address or nil pointer dereference
+sum 1000 4 runtime error: index out of range [100] with length 100
+inclusive 1000 95353 runtime error: index out of range [100] with length 100
+inclusive2 1000 100403 runtime error: index out of range [100] with length 100
+down 1000 0 runtime error: index out of range [999] with length 100
+from0 1000 90303 runtime error: index out of range [100] with length 100
+from5 1000 89978 runtime error: index out of range [100] with length 100
+from-1 1000 0 runtime error: index out of range [-1]
+to50 1000 0 <nil>
+offset 1000 0 runtime error: index out of range [1000] with length 100
+offset2 1000 0 runtime error: index out of range [1003] with length 100
+offset3 1000 0 <nil>
+back 1000 0 <nil>
+field 1000 0 runtime error: index out of range [0] with length 0
+field2 1000 125653 runtime error: index out of range [100] with length 100
+fieldnil 1000 0 runtime error: invalid memory address or nil pointer dereference
+sum -1 0 <nil>
+inclusive -1 0 <nil>
+inclusive2 -1 0 <nil>
+down -1 0 <nil>
+from0 -1 0 <nil>
+from5 -1 0 <nil>
+from-1 -1 0 <nil>
+to50 -1 0 runtime error: index out of range [-1]
+offset -1 0 runtime error: index out of range [-1]
+offset2 -1 42488 <nil>
+offset3 -1 0 runtime error: index out of range [-1]
+back -1 0 runtime error: index out of range [-3]
+field -1 0 <nil>
+field2 -1 0 <nil>
+fieldnil -1 0 <nil>
+sum -9223372036854775808 0 <nil>
+inclusive -9223372036854775808 95353 runtime error: index out of range [100] with length 100
+inclusive2 -9223372036854775808 100403 runtime error: index out of range [100] with length 100
+down -9223372036854775808 0 runtime error: index out of range [9223372036854775807] with length 100
+from0 -9223372036854775808 0 <nil>
+from5 -9223372036854775808 0 <nil>
+from-1 -9223372036854775808 0 <nil>
+to50 -9223372036854775808 0 runtime error: index out of range [-9223372036854775808]
+offset -9223372036854775808 0 runtime error: index out of range [-9223372036854775808]
+offset2 -9223372036854775808 0 runtime error: index out of range [-9223372036854775805]
+offset3 -9223372036854775808 0 runtime error: index out of range [-9223372036854775807]
+back -9223372036854775808 0 runtime error: index out of range [9223372036854775806] with length 100
+field -9223372036854775808 0 runtime error: index out of range [0] with length 0
+field2 -9223372036854775808 125653 runtime error: index out of range [100] with length 100
+fieldnil -9223372036854775808 0 runtime error: invalid memory address or nil pointer dereference
+sum -9223372036854775807 0 <nil>
+inclusive -9223372036854775807 0 <nil>
+inclusive2 -9223372036854775807 100403 runtime error: index out of range [100] with length 100
+down -9223372036854775807 0 <nil>
+from0 -9223372036854775807 0 <nil>
+from5 -9223372036854775807 0 <nil>
+from-1 -9223372036854775807 0 <nil>
+to50 -9223372036854775807 0 runtime error: index out of range [-9223372036854775807]
+offset -9223372036854775807 0 runtime error: index out of range [-9223372036854775807]
+offset2 -9223372036854775807 0 runtime error: index out of range [-9223372036854775804]
+offset3 -9223372036854775807 0 runtime error: index out of range [-9223372036854775806]
+back -9223372036854775807 0 runtime error: index out of range [9223372036854775807] with length 100
+field -9223372036854775807 0 <nil>
+field2 -9223372036854775807 0 <nil>
+fieldnil -9223372036854775807 0 <nil>
+sum 9223372036854775807 4 runtime error: index out of range [100] with length 100
+inclusive 9223372036854775807 95353 runtime error: index out of range [100] with length 100
+inclusive2 9223372036854775807 100403 runtime error: index out of range [100] with length 100
+down 9223372036854775807 0 runtime error: index out of range [9223372036854775806] with length 100
+from0 9223372036854775807 90303 runtime error: index out of range [100] with length 100
+from5 9223372036854775807 89978 runtime error: index out of range [100] with length 100
+from-1 9223372036854775807 0 runtime error: index out of range [-1]
+to50 9223372036854775807 0 <nil>
+offset 9223372036854775807 0 runtime error: index out of range [9223372036854775807] with length 100
+offset2 9223372036854775807 0 runtime error: index out of range [-9223372036854775806]
+offset3 9223372036854775807 0 <nil>
+back 9223372036854775807 0 <nil>
+field 9223372036854775807 0 runtime error: index out of range [0] with length 0
+field2 9223372036854775807 125653 runtime error: index out of range [100] with length 100
+fieldnil 9223372036854775807 0 runtime error: invalid memory address or nil pointer dereference
+two 0 0 0 runtime error: index out of range [99] with length 0
+twob 0 0 0 runtime error: index out of range [79] with length 0
+fold 0 0 0 runtime error: index out of range [0] with length 0
+two 0 1 0 runtime error: index out of range [99] with length 0
+twob 0 1 0 runtime error: index out of range [79] with length 0
+fold 0 1 0 runtime error: index out of range [0] with length 0
+two 0 40 0 runtime error: index out of range [99] with length 0
+twob 0 40 0 runtime error: index out of range [79] with length 0
+fold 0 40 0 runtime error: index out of range [0] with length 0
+two 0 70 0 runtime error: index out of range [99] with length 0
+twob 0 70 0 runtime error: index out of range [79] with length 0
+fold 0 70 0 runtime error: index out of range [0] with length 0
+two 0 100 0 runtime error: index out of range [99] with length 0
+twob 0 100 0 runtime error: index out of range [79] with length 0
+fold 0 100 0 runtime error: index out of range [0] with length 0
+later 0 false 80 runtime error: invalid memory address or nil pointer dereference
+later2 0 false 100 runtime error: invalid memory address or nil pointer dereference
+deep 0 false 0 <nil>
+embedded 0 false 11 runtime error: invalid memory address or nil pointer dereference
+later 0 true 80 runtime error: index out of range [0] with length 0
+later2 0 true 100 runtime error: index out of range [0] with length 0
+deep 0 true 0 <nil>
+embedded 0 true 11 runtime error: index out of range [0] with length 0
+later 0 true 80 runtime error: index out of range [0] with length 0
+later2 0 true 100 runtime error: index out of range [0] with length 0
+deep 0 true 0 <nil>
+embedded 0 true 11 runtime error: index out of range [0] with length 0
+deepnil 0 0 <nil>
+short 0 0 runtime error: index out of range [0] with length 0
+copy 0 0 runtime error: index out of range [0] with length 0
+two 1 0 0 runtime error: index out of range [99] with length 1
+twob 1 0 0 runtime error: index out of range [79] with length 1
+fold 1 0 2 runtime error: index out of range [0] with length 0
+two 1 1 0 runtime error: index out of range [99] with length 1
+twob 1 1 0 runtime error: index out of range [79] with length 1
+fold 1 1 93 runtime error: index out of range [1] with length 1
+two 1 40 0 runtime error: index out of range [99] with length 1
+twob 1 40 0 runtime error: index out of range [79] with length 1
+fold 1 40 93 runtime error: index out of range [1] with length 1
+two 1 70 0 runtime error: index out of range [99] with length 1
+twob 1 70 0 runtime error: index out of range [79] with length 1
+fold 1 70 93 runtime error: index out of range [1] with length 1
+two 1 100 0 runtime error: index out of range [99] with length 1
+twob 1 100 0 runtime error: index out of range [79] with length 1
+fold 1 100 93 runtime error: index out of range [1] with length 1
+later 1 false 80 runtime error: invalid memory address or nil pointer dereference
+later2 1 false 100 runtime error: invalid memory address or nil pointer dereference
+deep 1 false 10 runtime error: invalid memory address or nil pointer dereference
+embedded 1 false 11 runtime error: invalid memory address or nil pointer dereference
+later 1 true 80 runtime error: index out of range [0] with length 0
+later2 1 true 100 runtime error: index out of range [0] with length 0
+deep 1 true 10 runtime error: index out of range [0] with length 0
+embedded 1 true 11 runtime error: index out of range [0] with length 0
+later 1 true 402 runtime error: index out of range [1] with length 1
+later2 1 true 300 runtime error: index out of range [1] with length 1
+deep 1 true 10 <nil>
+embedded 1 true 33 runtime error: index out of range [1] with length 1
+deepnil 1 10 runtime error: invalid memory address or nil pointer dereference
+short 1 2 runtime error: index out of range [1] with length 1
+copy 1 1 runtime error: index out of range [1] with length 1
+two 40 0 0 runtime error: index out of range [99] with length 40
+twob 40 0 0 runtime error: index out of range [79] with length 40
+fold 40 0 2 runtime error: index out of range [0] with length 0
+two 40 1 0 runtime error: index out of range [99] with length 40
+twob 40 1 0 runtime error: index out of range [79] with length 40
+fold 40 1 111 runtime error: index out of range [1] with length 1
+two 40 40 0 runtime error: index out of range [99] with length 40
+twob 40 40 0 runtime error: index out of range [79] with length 40
+fold 40 40 15415 runtime error: index out of range [40] with length 40
+two 40 70 0 runtime error: index out of range [99] with length 40
+twob 40 70 0 runtime error: index out of range [79] with length 40
+fold 40 70 15415 runtime error: index out of range [40] with length 40
+two 40 100 0 runtime error: index out of range [99] with length 40
+twob 40 100 0 runtime error: index out of range [79] with length 40
+fold 40 100 15415 runtime error: index out of range [40] with length 40
+later 40 false 80 runtime error: invalid memory address or nil pointer dereference
+later2 40 false 100 runtime error: invalid memory address or nil pointer dereference
+deep 40 false 10 runtime error: invalid memory address or nil pointer dereference
+embedded 40 false 11 runtime error: invalid memory address or nil pointer dereference
+later 40 true 80 runtime error: index out of range [0] with length 0
+later2 40 true 100 runtime error: index out of range [0] with length 0
+deep 40 true 10 runtime error: index out of range [0] with length 0
+embedded 40 true 11 runtime error: index out of range [0] with length 0
+later 40 true 47176 runtime error: index out of range [20] with length 20
+later2 40 true 86100 runtime error: index out of range [40] with length 40
+deep 40 true 8200 <nil>
+embedded 40 true 9471 runtime error: index out of range [40] with length 40
+deepnil 40 10 runtime error: invalid memory address or nil pointer dereference
+short 40 14232 runtime error: index out of range [40] with length 40
+copy 40 13412 runtime error: index out of range [40] with length 40
+two 70 0 0 runtime error: index out of range [99] with length 70
+twob 70 0 0 runtime error: index out of range [79] with length 70
+fold 70 0 2 runtime error: index out of range [0] with length 0
+two 70 1 0 runtime error: index out of range [99] with length 70
+twob 70 1 0 runtime error: index out of range [79] with length 70
+fold 70 1 111 runtime error: index out of range [1] with length 1
+two 70 40 0 runtime error: index out of range [99] with length 70
+twob 70 40 0 runtime error: index out of range [79] with length 70
+fold 70 40 15538 runtime error: index out of range [40] with length 40
+two 70 70 0 runtime error: index out of range [99] with length 70
+twob 70 70 0 runtime error: index out of range [79] with length 70
+fold 70 70 44137 runtime error: index out of range [70] with length 70
+two 70 100 0 runtime error: index out of range [99] with length 70
+twob 70 100 0 runtime error: index out of range [79] with length 70
+fold 70 100 44137 runtime error: index out of range [70] with length 70
+later 70 false 80 runtime error: invalid memory address or nil pointer dereference
+later2 70 false 100 runtime error: invalid memory address or nil pointer dereference
+deep 70 false 10 runtime error: invalid memory address or nil pointer dereference
+embedded 70 false 11 runtime error: invalid memory address or nil pointer dereference
+later 70 true 80 runtime error: index out of range [0] with length 0
+later2 70 true 100 runtime error: index out of range [0] with length 0
+deep 70 true 10 runtime error: index out of range [0] with length 0
+embedded 70 true 11 runtime error: index out of range [0] with length 0
+later 70 true 47176 runtime error: index out of range [20] with length 20
+later2 70 true 255600 runtime error: index out of range [70] with length 70
+deep 70 true 24850 <nil>
+embedded 70 true 28116 runtime error: index out of range [70] with length 70
+deepnil 70 10 runtime error: invalid memory address or nil pointer dereference
+short 70 42044 runtime error: index out of range [70] with length 70
+copy 70 39559 runtime error: index out of range [70] with length 70
+two 100 0 2400 runtime error: index out of range [99] with length 0
+twob 100 0 0 runtime error: index out of range [79] with length 0
+fold 100 0 2 runtime error: index out of range [0] with length 0
+two 100 1 2400 runtime error: index out of range [99] with length 1
+twob 100 1 0 runtime error: index out of range [79] with length 1
+fold 100 1 111 runtime error: index out of range [1] with length 1
+two 100 40 2400 runtime error: index out of range [99] with length 40
+twob 100 40 0 runtime error: index out of range [79] with length 40
+fold 100 40 15538 runtime error: index out of range [40] with length 40
+two 100 70 2400 runtime error: index out of range [99] with length 70
+twob 100 70 0 runtime error: index out of range [79] with length 70
+fold 100 70 46054 runtime error: index out of range [70] with length 70
+two 100 100 140803 <nil>
+twob 100 100 94731 <nil>
+fold 100 100 70351 <nil>
+later 100 false 80 runtime error: invalid memory address or nil pointer dereference
+later2 100 false 100 runtime error: invalid memory address or nil pointer dereference
+deep 100 false 10 runtime error: invalid memory address or nil pointer dereference
+embedded 100 false 11 runtime error: invalid memory address or nil pointer dereference
+later 100 true 80 runtime error: index out of range [0] with length 0
+later2 100 true 100 runtime error: index out of range [0] with length 0
+deep 100 true 10 runtime error: index out of range [0] with length 0
+embedded 100 true 11 runtime error: index out of range [0] with length 0
+later 100 true 47176 runtime error: index out of range [20] with length 20
+later2 100 true 505000 <nil>
+deep 100 true 50500 <nil>
+embedded 100 true 55550 <nil>
+deepnil 100 10 runtime error: invalid memory address or nil pointer dereference
+short 100 85253 <nil>
+copy 100 80203 <nil>
+goto 240609 <nil>
+skip 0 <nil>
+-- stderr.want --
+loopvec: rewrote 15 loop(s) in $WORK/ops.go
+-- ops_simd.go.want --
+//go:build goexperiment.simd
+
+package test
+
+import (
+	"simd"
+	"unsafe"
+)
+
+// The partial fold is visible to a deferred function.
+func SumN(a []int32, n int, s *int32) {
+	var sum int32
+	defer func() { *s = sum }()
+	if n > 0 && n <= len(a) {
+		{
+			_i := 0
+			if n >= 64 {
+				_a1 := simd.BroadcastInt32s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= n; _i += _lanes {
+					_v1 := simd.LoadInt32s(a[_i:])
+					_a1 = _a1.Xor(_v1)
+				}
+				var _buf1 [16]int32
+				_a1.Store(_buf1[:])
+				for _, _x := range _buf1[:_lanes] {
+					sum = sum ^ _x
+				}
+			}
+			for i := _i; i < n; i++ {
+				sum ^= a[i]
+			}
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			sum ^= a[i]
+		}
+	}
+}
+
+func Short(dst, a []int32) {
+	_vcInt32s1 := simd.BroadcastInt32s(1)
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Add(_vcInt32s1).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst {
+			dst[i] = a[i] + 1
+		}
+	}
+}
+
+func From(dst, a []int32, lo, hi int) {
+	_vcInt32s2 := simd.BroadcastInt32s(2)
+	if !_loopvecOverlap(dst, a, lo, hi, lo, hi) && lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) {
+		for _i := lo; _i < hi; {
+			_v1, _n := simd.LoadInt32sPart(a[_i:hi])
+			_v1.Add(_vcInt32s2).StorePart(dst[_i:hi])
+			_i += _n
+		}
+	} else {
+		for i := lo; i < hi; i++ {
+			dst[i] = a[i] + 2
+		}
+	}
+}
+
+// n-1 wraps around for the smallest int.
+func Inclusive(dst, a []int32, n int) {
+	_vcInt32s3 := simd.BroadcastInt32s(3)
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
+		for _i := 0; _i < n; {
+			_v1, _n := simd.LoadInt32sPart(a[_i:n])
+			_v1.Add(_vcInt32s3).StorePart(dst[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := 0; i <= n-1; i++ {
+			dst[i] = a[i] + 3
+		}
+	}
+}
+
+func Inclusive2(dst, a []int32, n int) {
+	_vcInt32s4 := simd.BroadcastInt32s(4)
+	if !_loopvecOverlap(dst, a, 0, n-2, 0, n-2) && n-2 > 0 && n-2 <= len(dst) && n-2 <= len(a) {
+		for _i := 0; _i < n-2; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : n-2])
+			_v1.Add(_vcInt32s4).StorePart(dst[_i : n-2])
+			_i += _n
+		}
+	} else {
+		for i := 0; i <= n-3; i++ {
+			dst[i] = a[i] + 4
+		}
+	}
+}
+
+func Down(dst, a []int32, n int) {
+	_vcInt32s5 := simd.BroadcastInt32s(5)
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
+		for _i := 0; _i < n; {
+			_v1, _n := simd.LoadInt32sPart(a[_i:n])
+			_v1.Add(_vcInt32s5).StorePart(dst[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := n - 1; i >= 0; i-- {
+			dst[i] = a[i] + 5
+		}
+	}
+}
+
+func Offset(dst, a []int32, off int) {
+	_vcInt32s6 := simd.BroadcastInt32s(6)
+	if !_loopvecOverlap(dst, a) && off >= 0 && off <= len(a)-len(dst) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
+			_v1.Add(_vcInt32s6).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst {
+			dst[i] = a[i+off] + 6
+		}
+	}
+}
+
+func OffsetFrom(dst, a []int32, lo, hi, off int) {
+	_vcInt32s7 := simd.BroadcastInt32s(7)
+	if !_loopvecOverlap(dst, a, lo, hi, lo+(min(0, off)), hi+(max(0, off))) && lo >= 0 && hi > lo && hi <= len(dst) && off >= -lo && off <= len(a)-hi {
+		for _i := lo; _i < hi; {
+			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
+			_v1.Add(_vcInt32s7).StorePart(dst[_i:hi])
+			_i += _n
+		}
+	} else {
+		for i := lo; i < hi; i++ {
+			dst[i] = a[i+off] + 7
+		}
+	}
+}
+
+func Back(dst, a []int32, lo int) {
+	_vcInt32s8 := simd.BroadcastInt32s(8)
+	if !_loopvecOverlap(dst, a, lo, len(dst), lo-2, len(dst)) && lo >= 0 && len(dst) > lo && lo >= 2 && len(dst)-2 <= len(a) {
+		for _i := lo; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i-2:])
+			_v1.Add(_vcInt32s8).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
+		for i := lo; i < len(dst); i++ {
+			dst[i] = a[i-2] + 8
+		}
+	}
+}
+
+func Copy(dst, a []int32) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		copy(dst, a)
+	} else {
+		for i := range dst {
+			dst[i] = a[i]
+		}
+	}
+}
+
+type T struct{ A []int32 }
+
+func Field(dst []int32, t *T, n int) {
+	_vcInt32s10 := simd.BroadcastInt32s(9)
+	if t != nil && !_loopvecOverlap(dst, t.A, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(t.A) {
+		_st_A := t.A
+		for _i := 0; _i < n; {
+			_v1, _n := simd.LoadInt32sPart(_st_A[_i:n])
+			_v1.Add(_vcInt32s10).StorePart(dst[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := 0; i <= n-1; i++ {
+			dst[i] = t.A[i] + 9
+		}
+	}
+}
+
+// The first statement has stored when the second reaches a nil pointer, a short slice
+// or a field of one.
+func FieldLater(dst, d2 []int32, t *T) {
+	for i := range dst {
+		dst[i] = int32(len(dst))
+		d2[i] = t.A[i] + 1
+	}
+}
+
+type Deep struct{ P *T }
+
+func DeepLater(dst, d2 []int32, d *Deep, n int) {
+	_vcInt32s11_1 := simd.BroadcastInt32s(10)
+	_vcInt32s11_2 := simd.BroadcastInt32s(1)
+	if d != nil && d.P != nil && !_loopvecOverlap(dst, d2, 0, n, 0, n) && !_loopvecOverlap(dst, d.P.A, 0, n, 0, n) && !_loopvecOverlap(d2, d.P.A, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(d2) && n <= len(d.P.A) {
+		_sd_P_A := d.P.A
+		for _i := 0; _i < n; {
+			_n := _vcInt32s11_1.StorePart(dst[_i:n])
+			_v1, _ := simd.LoadInt32sPart(_sd_P_A[_i:n])
+			_v1.Add(_vcInt32s11_2).StorePart(d2[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			dst[i] = 10
+			d2[i] = d.P.A[i] + 1
+		}
+	}
+}
+
+type Embeds struct{ *T }
+
+func Embedded(dst, d2 []int32, e *Embeds) {
+	for i := range dst {
+		dst[i] = 11
+		d2[i] = e.A[i] + 1
+	}
+}
+
+func Two(dst, d2, a, b []int32) {
+	_vcInt32s12_1 := simd.BroadcastInt32s(12)
+	_vcInt32s12_2 := simd.BroadcastInt32s(13)
+	if !_loopvecOverlap(dst, a, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, b, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(a, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(d2, b, 0, len(dst), 0, len(dst)) && len(dst) <= len(a) && len(dst) <= len(d2) && len(dst) <= len(b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:len(dst)])
+			_v1.Add(_vcInt32s12_1).StorePart(dst[_i:len(dst)])
+			_v2, _ := simd.LoadInt32sPart(b[_i:len(dst)])
+			_v2.Add(_vcInt32s12_2).StorePart(d2[_i:len(dst)])
+			_i += _n
+		}
+	} else {
+		for i := len(dst) - 1; i >= 0; i-- {
+			dst[i] = a[i] + 12
+			d2[i] = b[i] + 13
+		}
+	}
+}
+
+func FoldAndStore(dst, a, b []int32, x *int32) {
+	var fold int32
+	defer func() { *x = fold }()
+	_vcInt32s13_1 := simd.BroadcastInt32s(1)
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
+		{
+			_i := 0
+			if len(dst) >= 64 {
+				_a1 := simd.BroadcastInt32s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= len(dst); _i += _lanes {
+					_v1 := simd.LoadInt32s(a[_i:])
+					_v1.Add(_vcInt32s13_1).Store(dst[_i:])
+					_v2 := simd.LoadInt32s(b[_i:])
+					_a1 = _a1.Xor(_v2)
+				}
+				var _buf1 [16]int32
+				_a1.Store(_buf1[:])
+				for _, _x := range _buf1[:_lanes] {
+					fold = fold ^ _x
+				}
+			}
+			for i := _i; i < len(dst); i++ {
+				dst[i] = a[i] + 1
+				fold ^= b[i]
+			}
+		}
+	} else {
+		for i := range dst {
+			dst[i] = a[i] + 1
+			fold ^= b[i]
+		}
+	}
+}
+
+func Goto(dst, a []int32, k int32, skip bool) {
+	if skip {
+		goto done
+	}
+	{
+		_vcInt32s14 := simd.BroadcastInt32s(k)
+		if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadInt32sPart(a[_i:])
+				_v1.Mul(_vcInt32s14).StorePart(dst[_i:])
+				_i += _n
+			}
+		} else {
+			for i := range dst {
+				dst[i] = a[i] * k
+			}
+		}
+	}
+done:
+	println()
+}
+
+func _loopvecOverlap[T any](a, b []T, window ...int) bool {
+	aLo, aHi, bLo, bHi := 0, len(a), 0, len(b)
+	if len(window) == 4 {
+		aLo, aHi, bLo, bHi = window[0], window[1], window[2], window[3]
+	}
+	if aLo >= aHi || bLo >= bHi {
+		return false
+	}
+	size := unsafe.Sizeof(a[0])
+	aBase := uintptr(unsafe.Pointer(unsafe.SliceData(a)))
+	bBase := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
+	aStart, aEnd := aBase+uintptr(aLo)*size, aBase+uintptr(aHi)*size
+	bStart, bEnd := bBase+uintptr(bLo)*size, bBase+uintptr(bHi)*size
+	return aStart < bEnd && bStart < aEnd
+}
+-- ops.go.guarded --
+//go:build !goexperiment.simd
+
+package test
+
+// The partial fold is visible to a deferred function.
+func SumN(a []int32, n int, s *int32) {
+	var sum int32
+	defer func() { *s = sum }()
+	for i := 0; i < n; i++ {
+		sum ^= a[i]
+	}
+}
+
+func Short(dst, a []int32) {
+	for i := range dst {
+		dst[i] = a[i] + 1
+	}
+}
+
+func From(dst, a []int32, lo, hi int) {
+	for i := lo; i < hi; i++ {
+		dst[i] = a[i] + 2
+	}
+}
+
+// n-1 wraps around for the smallest int.
+func Inclusive(dst, a []int32, n int) {
+	for i := 0; i <= n-1; i++ {
+		dst[i] = a[i] + 3
+	}
+}
+
+func Inclusive2(dst, a []int32, n int) {
+	for i := 0; i <= n-3; i++ {
+		dst[i] = a[i] + 4
+	}
+}
+
+func Down(dst, a []int32, n int) {
+	for i := n - 1; i >= 0; i-- {
+		dst[i] = a[i] + 5
+	}
+}
+
+func Offset(dst, a []int32, off int) {
+	for i := range dst {
+		dst[i] = a[i+off] + 6
+	}
+}
+
+func OffsetFrom(dst, a []int32, lo, hi, off int) {
+	for i := lo; i < hi; i++ {
+		dst[i] = a[i+off] + 7
+	}
+}
+
+func Back(dst, a []int32, lo int) {
+	for i := lo; i < len(dst); i++ {
+		dst[i] = a[i-2] + 8
+	}
+}
+
+func Copy(dst, a []int32) {
+	for i := range dst {
+		dst[i] = a[i]
+	}
+}
+
+type T struct{ A []int32 }
+
+func Field(dst []int32, t *T, n int) {
+	for i := 0; i <= n-1; i++ {
+		dst[i] = t.A[i] + 9
+	}
+}
+
+// The first statement has stored when the second reaches a nil pointer, a short slice
+// or a field of one.
+func FieldLater(dst, d2 []int32, t *T) {
+	for i := range dst {
+		dst[i] = int32(len(dst))
+		d2[i] = t.A[i] + 1
+	}
+}
+
+type Deep struct{ P *T }
+
+func DeepLater(dst, d2 []int32, d *Deep, n int) {
+	for i := 0; i < n; i++ {
+		dst[i] = 10
+		d2[i] = d.P.A[i] + 1
+	}
+}
+
+type Embeds struct{ *T }
+
+func Embedded(dst, d2 []int32, e *Embeds) {
+	for i := range dst {
+		dst[i] = 11
+		d2[i] = e.A[i] + 1
+	}
+}
+
+func Two(dst, d2, a, b []int32) {
+	for i := len(dst) - 1; i >= 0; i-- {
+		dst[i] = a[i] + 12
+		d2[i] = b[i] + 13
+	}
+}
+
+func FoldAndStore(dst, a, b []int32, x *int32) {
+	var fold int32
+	defer func() { *x = fold }()
+	for i := range dst {
+		dst[i] = a[i] + 1
+		fold ^= b[i]
+	}
+}
+
+func Goto(dst, a []int32, k int32, skip bool) {
+	if skip {
+		goto done
+	}
+	for i := range dst {
+		dst[i] = a[i] * k
+	}
+done:
+	println()
+}

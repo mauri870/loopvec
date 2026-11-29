@@ -60,8 +60,7 @@ which is faster than a vector loop.
 
 **Copy loops** become `copy(dst, src)`. The compiler does this for zero fills but
 not for copies, and `copy` is 4-10x faster from 64 elements up. Overlapping
-operands keep the original loop, and a source shorter than the destination still
-panics before anything is written.
+operands, and a source shorter than the destination, keep the original loop.
 
 **Overlapping slices.** `dst[i] = a[i] + b[i]` is safe to vectorize when `dst`
 and `a` are the exact same slice, but not when they partially overlap (e.g.

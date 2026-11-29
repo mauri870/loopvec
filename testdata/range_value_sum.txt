@@ -58,22 +58,17 @@ import (
 )
 
 func IncrAdd(a, b, incr []float32) {
-	if _loopvecOverlap(incr, a, 0, len(a), 0, len(a)) || _loopvecOverlap(incr, b, 0, len(a), 0, len(a)) {
-		for i, v := range a {
-			incr[i] += v + b[i]
+	if !_loopvecOverlap(incr, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(incr, b, 0, len(a), 0, len(a)) && len(a) <= len(incr) && len(a) <= len(b) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:len(a)])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:len(a)])
+			_v3, _ := simd.LoadFloat32sPart(incr[_i:len(a)])
+			_v1.Add(_v2).Add(_v3).StorePart(incr[_i:len(a)])
+			_i += _n
 		}
 	} else {
-		if len(a) > 0 {
-			_ = incr[len(a)-1]
-			_ = a[len(a)-1]
-			_ = b[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:len(a)])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:len(a)])
-				_v3, _ := simd.LoadFloat32sPart(incr[_i:len(a)])
-				_v1.Add(_v2).Add(_v3).StorePart(incr[_i:len(a)])
-				_i += _n
-			}
+		for i, v := range a {
+			incr[i] += v + b[i]
 		}
 	}
 }

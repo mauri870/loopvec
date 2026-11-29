@@ -60,22 +60,18 @@ import (
 )
 
 func Define(a, b, c []int32) {
-	if _loopvecOverlap(b, a) || _loopvecOverlap(c, a) {
+	if !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) && len(a) <= len(b) && len(a) <= len(c) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadInt32sPart(b[_i:])
+			_v2, _ := simd.LoadInt32sPart(c[_i:])
+			_t1 := _v1.Add(_v2)
+			_t1.Mul(_t1).StorePart(a[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range a {
 			s := b[i] + c[i]
 			a[i] = s * s
-		}
-	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			_ = c[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadInt32sPart(b[_i:])
-				_v2, _ := simd.LoadInt32sPart(c[_i:])
-				_t1 := _v1.Add(_v2)
-				_t1.Mul(_t1).StorePart(a[_i:])
-				_i += _n
-			}
 		}
 	}
 }
@@ -83,50 +79,40 @@ func Define(a, b, c []int32) {
 func Outer(a, b, c []int32) {
 	var s int32
 	_vcInt32s1_1 := simd.BroadcastInt32s(3)
-	if _loopvecOverlap(b, a) || _loopvecOverlap(c, a) {
+	if !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) && len(a) <= len(b) && len(a) <= len(c) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadInt32sPart(b[_i:])
+			_v2, _ := simd.LoadInt32sPart(c[_i:])
+			_t1 := _v1.Sub(_v2)
+			_t1.Xor(_vcInt32s1_1).StorePart(a[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range a {
 			s = b[i] - c[i]
 			a[i] = s ^ 3
-		}
-	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			_ = c[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadInt32sPart(b[_i:])
-				_v2, _ := simd.LoadInt32sPart(c[_i:])
-				_t1 := _v1.Sub(_v2)
-				_t1.Xor(_vcInt32s1_1).StorePart(a[_i:])
-				_i += _n
-			}
 		}
 	}
 }
 
 func Chain(a, b, c, e []int32) {
 	var x int32
-	if _loopvecOverlap(b, c, 0, len(a), 0, len(a)) || _loopvecOverlap(b, a, 0, len(a), 0, len(a)) || _loopvecOverlap(b, e, 0, len(a), 0, len(a)) || _loopvecOverlap(c, a, 0, len(a), 0, len(a)) || _loopvecOverlap(a, e, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(b, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, e, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, e, 0, len(a), 0, len(a)) && len(a) <= len(b) && len(a) <= len(c) && len(a) <= len(e) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadInt32sPart(b[_i:len(a)])
+			_v2, _ := simd.LoadInt32sPart(c[_i:len(a)])
+			_t1 := _v1.Mul(_v2)
+			_v3, _ := simd.LoadInt32sPart(e[_i:len(a)])
+			_t1.Add(_v3).StorePart(a[_i:len(a)])
+			_v4, _ := simd.LoadInt32sPart(a[_i:len(a)])
+			_t1.Sub(_v4).StorePart(b[_i:len(a)])
+			_i += _n
+		}
+	} else {
 		for i := range a {
 			x = b[i] * c[i]
 			a[i] = x + e[i]
 			b[i] = x - a[i]
-		}
-	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			_ = c[len(a)-1]
-			_ = a[len(a)-1]
-			_ = e[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadInt32sPart(b[_i:len(a)])
-				_v2, _ := simd.LoadInt32sPart(c[_i:len(a)])
-				_t1 := _v1.Mul(_v2)
-				_v3, _ := simd.LoadInt32sPart(e[_i:len(a)])
-				_t1.Add(_v3).StorePart(a[_i:len(a)])
-				_v4, _ := simd.LoadInt32sPart(a[_i:len(a)])
-				_t1.Sub(_v4).StorePart(b[_i:len(a)])
-				_i += _n
-			}
 		}
 	}
 }

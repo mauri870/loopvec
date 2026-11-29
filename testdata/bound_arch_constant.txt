@@ -82,92 +82,76 @@ import (
 )
 
 func Add(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, 0, width, 0, width) || _loopvecOverlap(dst, b, 0, width, 0, width) {
-		for i := 0; i < width; i++ {
-			dst[i] = a[i] + b[i]
-		}
-	} else {
-		_ = dst[width-1]
-		_ = a[width-1]
-		_ = b[width-1]
+	if !_loopvecOverlap(dst, a, 0, width, 0, width) && !_loopvecOverlap(dst, b, 0, width, 0, width) && width <= len(dst) && width <= len(a) && width <= len(b) {
 		for _i := 0; _i < width; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:width])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:width])
 			_v1.Add(_v2).StorePart(dst[_i:width])
 			_i += _n
+		}
+	} else {
+		for i := 0; i < width; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func AddInclusive(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, 0, width, 0, width) || _loopvecOverlap(dst, b, 0, width, 0, width) {
-		for i := 0; i <= width-1; i++ {
-			dst[i] = a[i] + b[i]
-		}
-	} else {
-		_ = dst[width-1]
-		_ = a[width-1]
-		_ = b[width-1]
+	if !_loopvecOverlap(dst, a, 0, width, 0, width) && !_loopvecOverlap(dst, b, 0, width, 0, width) && width <= len(dst) && width <= len(a) && width <= len(b) {
 		for _i := 0; _i < width; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:width])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:width])
 			_v1.Add(_v2).StorePart(dst[_i:width])
 			_i += _n
+		}
+	} else {
+		for i := 0; i <= width-1; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func AddDown(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, 0, width, 0, width) || _loopvecOverlap(dst, b, 0, width, 0, width) {
-		for i := width - 1; i >= 0; i-- {
-			dst[i] = a[i] + b[i]
-		}
-	} else {
-		_ = dst[width-1]
-		_ = a[width-1]
-		_ = b[width-1]
+	if !_loopvecOverlap(dst, a, 0, width, 0, width) && !_loopvecOverlap(dst, b, 0, width, 0, width) && width <= len(dst) && width <= len(a) && width <= len(b) {
 		for _i := 0; _i < width; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:width])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:width])
 			_v1.Add(_v2).StorePart(dst[_i:width])
 			_i += _n
 		}
+	} else {
+		for i := width - 1; i >= 0; i-- {
+			dst[i] = a[i] + b[i]
+		}
 	}
 }
 
 func AddAbove(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, width+1, len(dst), width+1, len(dst)) || _loopvecOverlap(dst, b, width+1, len(dst), width+1, len(dst)) {
-		for i := len(dst) - 1; i > width; i-- {
-			dst[i] = a[i] + b[i]
+	if !_loopvecOverlap(dst, a, width+1, len(dst), width+1, len(dst)) && !_loopvecOverlap(dst, b, width+1, len(dst), width+1, len(dst)) && (width+1) >= 0 && len(dst) > width+1 && len(dst) <= len(a) && len(dst) <= len(b) {
+		for _i := width + 1; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > width+1 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := width + 1; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:])
-				_v1.Add(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := len(dst) - 1; i > width; i-- {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func AddLiteral(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, 0, 16, 0, 16) || _loopvecOverlap(dst, b, 0, 16, 0, 16) {
-		for i := 0; i < 2*8; i++ {
-			dst[i] = a[i] + b[i]
-		}
-	} else {
-		_ = dst[16-1]
-		_ = a[16-1]
-		_ = b[16-1]
+	if !_loopvecOverlap(dst, a, 0, 16, 0, 16) && !_loopvecOverlap(dst, b, 0, 16, 0, 16) && 16 <= len(dst) && 16 <= len(a) && 16 <= len(b) {
 		for _i := 0; _i < 16; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:16])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:16])
 			_v1.Add(_v2).StorePart(dst[_i:16])
 			_i += _n
+		}
+	} else {
+		for i := 0; i < 2*8; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
