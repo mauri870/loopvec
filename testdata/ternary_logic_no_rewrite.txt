@@ -1,0 +1,70 @@
+# At 512 bits the compiler fuses two bitwise operations on signed integers into one
+# instruction. It swaps the operands of an AndNot when it does (golang/go#82744), and
+# the instruction does not assemble if it reads memory (golang/go#82745), which happens
+# in reductions. Such loops are left alone. ternary_logic.txt has those that are fine.
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+! stderr .
+! exists ops_simd.go
+cmp ops.go ops.go.orig
+
+loopvec -json .
+cmpenv stdout stdout.want
+
+-- go.mod --
+module example.com/test
+
+go 1.27.4
+-- ops.go --
+package test
+
+func AndNotXor(dst, a, b, c []int32) {
+	for i := range dst {
+		dst[i] = (a[i] &^ b[i]) ^ c[i]
+	}
+}
+
+func OrAndNot(dst, a, b []int8) {
+	for i := range dst {
+		dst[i] = 4 | (b[i] &^ a[i])
+	}
+}
+
+// The temporary does not keep the two apart.
+func AndNotTemp(dst, a, b, c []int64) {
+	for i := range dst {
+		t := a[i] &^ b[i]
+		dst[i] = t ^ c[i]
+	}
+}
+
+func AndNotOfNot(dst, a, b []int16) {
+	for i := range dst {
+		dst[i] = ^a[i] &^ b[i]
+	}
+}
+
+func XorFold(a, b []int32) int32 {
+	var x int32
+	for i := range a {
+		x ^= a[i] ^ b[i]
+	}
+	return x
+}
+
+func MinFold(a, b, c []int16) int16 {
+	m := int16(0)
+	for i := range a {
+		m = min(m, (a[i]&b[i])|c[i])
+	}
+	return m
+}
+-- stdout.want --
+{"file":"$WORK/ops.go","line":4,"func":"AndNotXor","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}
+{"file":"$WORK/ops.go","line":10,"func":"OrAndNot","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}
+{"file":"$WORK/ops.go","line":17,"func":"AndNotTemp","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}
+{"file":"$WORK/ops.go","line":24,"func":"AndNotOfNot","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}
+{"file":"$WORK/ops.go","line":31,"func":"XorFold","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}
+{"file":"$WORK/ops.go","line":39,"func":"MinFold","vectorized":false,"reason":"the compiler miscompiles these bitwise operations on signed integers","stage":"plan"}

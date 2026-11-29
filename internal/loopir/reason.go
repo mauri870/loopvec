@@ -106,6 +106,9 @@ const (
 	// propagate the NaN and order the zeros. arm64 matches Go, so the result
 	// would depend on the machine.
 	ReasonFloatMinMax Reason = "float min and max differ from Go's on some architectures (NaN and signed zero)"
+	// ReasonTernaryLogic covers bitwise operations that the compiler fuses into one
+	// instruction and gets wrong (see miscompiledLogic).
+	ReasonTernaryLogic Reason = "the compiler miscompiles these bitwise operations on signed integers"
 	// ReasonReservedName covers a loop in a function that uses an identifier
 	// beginning with an underscore, other than _ itself. Every name loopvec adds
 	// begins with one (_i, _count, _w1, _v1, _vcFloat32s0, _sx_f, ...), and code
@@ -138,7 +141,7 @@ func (r Reason) Stage() string {
 	switch r {
 	case ReasonMethodSkipped, ReasonReservedName, ReasonShadowedName:
 		return "analysis"
-	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop:
+	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop, ReasonTernaryLogic:
 		return "plan"
 	}
 	return "lower"
