@@ -88,21 +88,14 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 		}
 		needsSimd = needsSimd || !plan.Copy
 
-		// Distinctly-named slices sharing a caller's backing array with the
-		// destination can overlap it at an offset (dst == src[1:], say), which
-		// the vectorized loop's block-at-a-time loads/stores does not
-		// preserve the scalar loop's element-by-element order for. Guard
-		// with a runtime check and fall back to the original scalar loop
-		// when any pair could overlap, the same way LLVM/GCC/HotSpot's own
-		// vectorizers version a loop on an unprovable aliasing check rather
-		// than require static proof. See AGENTS.md's correctness gaps.
-		if len(plan.Overlaps) > 0 {
-			origStart, origEnd := tf.Offset(stmtNode.Pos()), tf.Offset(stmtNode.End())
-			repl = wrapWithOverlapCheck(plan, string(src[origStart:origEnd]), repl)
-			needsOverlapHelper = true
-		}
-		if len(plan.Hoists) > 0 {
-			repl = hoistSlices(plan, repl)
+		// The vector code is only right for some inputs. Which, the program decides
+		// when it runs, and it runs the loop as it was written for the others.
+		origStart, origEnd := tf.Offset(stmtNode.Pos()), tf.Offset(stmtNode.End())
+		repl = version(plan, string(src[origStart:origEnd]), repl)
+		needsOverlapHelper = needsOverlapHelper || len(plan.Overlaps) > 0
+		if usesGoto(file, stmtNode) && pre != "" {
+			// A goto may not jump over a variable declaration in its block.
+			repl, pre = "{\n"+pre+"\n"+repl+"\n}", ""
 		}
 
 		replacements = append(replacements, replacement{
@@ -209,46 +202,119 @@ func HasBuildConstraint(file *ast.File) bool {
 	return false
 }
 
-// hoistSlices wraps text, which refers to the slices a loop reaches through a selector
-// by their Names, in a block that first assigns each from its source expression. The
-// loop would not have read the fields at all if it ran no iterations (x may be a nil
-// pointer), so the block is entered only when it runs at least one.
-func hoistSlices(plan *loopir.Plan, text string) string {
-	names := make([]string, len(plan.Hoists))
-	srcs := make([]string, len(plan.Hoists))
-	for i, h := range plan.Hoists {
-		names[i], srcs[i] = h.Name, h.Src
+// version makes the replacement of a loop out of its vector code and its original
+// source: the vector code runs if every condition it relies on holds, and the
+// original loop otherwise. A panic therefore happens where, and after what, it does
+// in the original loop. The vector code first copies the slices the loop reaches
+// through a selector into locals.
+func version(plan *loopir.Plan, original, vector string) string {
+	if len(plan.Hoists) > 0 {
+		names := make([]string, len(plan.Hoists))
+		srcs := make([]string, len(plan.Hoists))
+		for i, h := range plan.Hoists {
+			names[i], srcs[i] = h.Name, h.Src
+		}
+		vector = strings.Join(names, ", ") + " := " + strings.Join(srcs, ", ") + "\n" + vector
 	}
-	assign := strings.Join(names, ", ") + " := " + strings.Join(srcs, ", ")
-	if plan.NonEmpty {
-		return "{\n" + assign + "\n" + text + "\n}"
+	conds := conditions(plan)
+	switch {
+	case len(conds) > 0:
+		return "if " + strings.Join(conds, " && ") + " {\n" + vector + "\n} else {\n" + original + "\n}"
+	case len(plan.Hoists) > 0:
+		return "{\n" + vector + "\n}"
 	}
-	return "if " + plan.Limit + " > " + plan.Start + " {\n" + assign + "\n" + text + "\n}"
+	return vector
 }
 
-// wrapWithOverlapCheck guards simdText behind a runtime check that no stored
-// slice's backing memory overlaps another slice in the loop (plan.Overlaps),
-// falling back to origText (the loop's own original source) when it might. This is the
-// same technique LLVM, GCC, and (since 2025) HotSpot's C2 use for loops
-// they can't statically prove don't alias: a bounded runtime check plus a
-// scalar fallback, not a static proof requirement.
-func wrapWithOverlapCheck(plan *loopir.Plan, origText, simdText string) string {
-	var cond strings.Builder
-	for i, pair := range plan.Overlaps {
-		if i > 0 {
-			cond.WriteString(" || ")
+// conditions lists what has to hold for the vector code to do what the original loop
+// does: the loop runs forward over indexes that are not negative, no pointer it reaches
+// a slice through is nil, every slice is long enough for every index it is used at, and
+// no stored slice shares memory with another slice of the loop. They are evaluated in
+// order, and none can overflow or panic when those before it hold.
+//
+// The first one also covers a limit that is one more than the loop's own last index
+// (i <= n-1). If n-1 wraps around, n is the smallest int, and the original loop runs.
+func conditions(plan *loopir.Plan) []string {
+	var conds []string
+	_, err := strconv.ParseInt(plan.Start, 10, 64)
+	literalStart := err == nil
+	if !literalStart {
+		conds = append(conds, operand(plan.Start)+" >= 0")
+	}
+	if !plan.NonEmpty && (plan.Start != "0" || plan.TripRef == nil) {
+		conds = append(conds, plan.Limit+" > "+plan.Start)
+	}
+	// Evaluating the limit already goes through the pointers of its own slice.
+	checked := map[string]bool{}
+	if plan.TripRef != nil {
+		for _, pointer := range plan.TripRef.Pointers {
+			checked[pointer] = true
 		}
-		if plan.Bound == "" && plan.Start == "0" {
-			// The loop runs over whole slices, so comparing whole slices covers
-			// every element it touches.
-			fmt.Fprintf(&cond, "_loopvecOverlap(%s, %s)", pair[0].Name, pair[1].Name)
+	}
+	for _, access := range plan.Checked {
+		for _, pointer := range access.Ref.Pointers {
+			if !checked[pointer] {
+				checked[pointer] = true
+				conds = append(conds, pointer+" != nil")
+			}
+		}
+	}
+	for _, access := range plan.Checked {
+		length := "len(" + access.Ref.Text() + ")"
+		if access.Off == "" {
+			if plan.TripRef == nil || access.Ref.Obj != plan.TripRef.Obj {
+				conds = append(conds, plan.Limit+" <= "+length)
+			}
 			continue
 		}
-		aLo, aHi := window(plan, pair[0])
-		bLo, bHi := window(plan, pair[1])
-		fmt.Fprintf(&cond, "_loopvecOverlap(%s, %s, %s, %s, %s, %s)", pair[0].Name, pair[1].Name, aLo, aHi, bLo, bHi)
+		switch off, err := strconv.ParseInt(access.Off, 10, 64); {
+		case err != nil:
+			lowest := "0"
+			if plan.Start != "0" {
+				lowest = "-" + operand(plan.Start)
+			}
+			conds = append(conds, access.Off+" >= "+lowest, access.Off+" <= "+length+"-"+operand(plan.Limit))
+		case off > 0:
+			conds = append(conds, plan.Limit+" <= "+length+"-"+access.Off)
+		default:
+			// A literal start below the distance was rejected.
+			if !literalStart {
+				conds = append(conds, operand(plan.Start)+" >= "+access.Off[1:])
+			}
+			conds = append(conds, operand(plan.Limit)+access.Off+" <= "+length)
+		}
 	}
-	return "if " + cond.String() + " {\n" + origText + "\n} else {\n" + simdText + "\n}"
+	// Two slices that share memory at an offset make the scalar loop carry values
+	// from one iteration to a later one. LLVM, GCC and HotSpot's C2 also compare
+	// address ranges before a loop they cannot prove free of that.
+	for _, pair := range plan.Overlaps {
+		args := pair[0].Text() + ", " + pair[1].Text()
+		if plan.Bound != "" || plan.Start != "0" {
+			// The loop runs over part of the slices: compare what it touches.
+			aLo, aHi := window(plan, pair[0])
+			bLo, bHi := window(plan, pair[1])
+			args = strings.Join([]string{args, aLo, aHi, bLo, bHi}, ", ")
+		}
+		conds = append(conds, "!_loopvecOverlap("+args+")")
+	}
+	return conds
+}
+
+// usesGoto reports whether the function declaration of file around node has a goto.
+func usesGoto(file *ast.File, node ast.Node) bool {
+	found := false
+	for _, fd := range funcDecls(file) {
+		if fd.Pos() > node.Pos() || node.End() > fd.End() {
+			continue
+		}
+		ast.Inspect(fd, func(n ast.Node) bool {
+			if branch, ok := n.(*ast.BranchStmt); ok && branch.Tok == token.GOTO {
+				found = true
+			}
+			return !found
+		})
+	}
+	return found
 }
 
 // window is the range of indexes of ref the loop touches, as source text: from

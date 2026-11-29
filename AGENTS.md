@@ -90,7 +90,9 @@ safety argument stays structural:
   panic: constants, `int` variables the body does not assign, `len` of a slice,
   `+ - *`, and `/` by a nonzero constant (`pureInt`). `<=`, and a loop that counts
   down, need one added to a bound, so they are accepted only where that cannot
-  overflow (`plusOne`): a constant, or something minus a positive constant. A
+  overflow (`plusOne`): a constant, or something minus a positive constant. The
+  subtraction can wrap around for the smallest int; the limit then fails the emitted
+  range condition and the original loop runs. A
   constant limit of zero or less, or a negative constant start, would put a negative
   constant index in the emitted code and is rejected. A constant written with
   literals alone (`16`, `1 - 1`) is spelled as its value; one that names a constant
@@ -103,9 +105,9 @@ safety argument stays structural:
 - A slice operand is a variable or a chain of field selections ending in a slice
   (`x.f`, `x.f.g`) whose root variable the body does not assign (`sliceRef`). The body has
   no call and stores only elements, so nothing in it changes the header a field holds. The
-  emitter copies each field slice into a local (`Plan.Hoists`) once, inside a check that
-  the loop runs at least once (`x` may be a nil pointer the scalar loop never reads), and
-  the overlap check and the vector loop use the locals; the fallback is the original loop.
+  emitter copies each field slice into a local (`Plan.Hoists`) once, in the vector code,
+  which runs only if no pointer on the way is nil (`Ref.Pointers`); a field promoted
+  through an embedded pointer is rejected. The fallback is the original loop.
   Arrays, pointers to slices, maps, and the result of a call stay rejected.
 - A store is `ident[i]` where `i` is *exactly* the loop variable (`index`). A load
   may also be `ident[i+e]`, `ident[e+i]` or `ident[i-e]` for a loop-invariant integer
@@ -119,7 +121,7 @@ safety argument stays structural:
   constant limit, is `ReasonNegativeIndex`: the scalar loop panics and the emitted
   code would index at a negative constant. A positive one that pushes a constant
   start or limit past the largest int is rejected as that bound, since the emitted
-  code adds them. The length check is against the last index read (`lastIndex`),
+  code adds them. The length condition covers the last index read (`conditions`),
   and offset loads are not capped at the limit. Every other store and load is `ident[i]` (`index`) — `dst[i+1]`, `dst[2*i]` are rejected outright, regardless of
   whether they're actually dependent. That is what guarantees no two
   iterations touch the same element.
@@ -177,6 +179,15 @@ only — see `forward`/`reverse` in `lower.go`. The safety argument for
 accepting a new shape is always: does every accepted body pattern already
 guarantee no two iterations touch the same element? If yes (as with
 reversal), no new dependence checking is needed, just a wider clause match.
+
+## Vector code or the original loop
+
+The replacement of a loop is `if conditions { vector code } else { original loop }`
+(`version` and `conditions` in `rewriter.go`): indexes not negative, no nil pointer on
+the way to a slice, every slice long enough, no overlap. Nothing in the vector code may
+panic or differ for inputs the conditions let through, and no condition may overflow. The
+original loop then keeps panics exact: where it panics, the message, and what was stored
+or summed before. See `fallback_exact.txt`.
 
 ## The rewriter has no idea about loop direction
 

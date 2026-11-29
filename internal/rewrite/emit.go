@@ -22,7 +22,7 @@ import (
 func generateReplacement(plan *loopir.Plan, fset *token.FileSet, idx int) (string, string, error) {
 	if plan.Copy {
 		e := &emitter{plan: plan}
-		return e.checked(e.copyCall()), "", nil
+		return e.copyCall(), "", nil
 	}
 	e := &emitter{plan: plan, fset: fset, loads: map[*loopir.Load]string{}, temps: map[*loopir.Temp]string{}, broadcasts: broadcastNames(plan, idx)}
 
@@ -50,9 +50,9 @@ func generateReplacement(plan *loopir.Plan, fset *token.FileSet, idx int) (strin
 		if err != nil {
 			return "", "", err
 		}
-		return e.checked(text), pre.String(), nil
+		return text, pre.String(), nil
 	}
-	return e.checked(e.loop()), pre.String(), nil
+	return e.loop(), pre.String(), nil
 }
 
 type emitter struct {
@@ -66,9 +66,9 @@ type emitter struct {
 	loadCount, tempCount int
 }
 
-// copyCall renders a copy loop as the copy builtin. The length checks around it
-// (see checked) guarantee the source has at least as many elements as the loop
-// runs, so copy moves exactly that many.
+// copyCall renders a copy loop as the copy builtin. The conditions around it (see
+// conditions) guarantee the source has at least as many elements as the loop runs,
+// so copy moves exactly that many.
 func (e *emitter) copyCall() string {
 	store := e.plan.Stmts[0]
 	load := store.Root.(*loopir.Load)
@@ -137,24 +137,6 @@ func addOffset(pos, off string) string {
 		return pos + "+(" + off + ")"
 	}
 	return pos + "+" + off
-}
-
-// lastIndex is the expression limit + off - 1, the last index read at offset off.
-func lastIndex(limit, off string) string {
-	if off == "" {
-		return operand(limit) + "-1"
-	}
-	if v, err := strconv.ParseInt(off, 10, 64); err == nil {
-		switch c := v - 1; {
-		case c == 0:
-			return limit
-		case c > 0:
-			return operand(limit) + "+" + strconv.FormatInt(c, 10)
-		default:
-			return operand(limit) + strconv.FormatInt(c, 10)
-		}
-	}
-	return operand(limit) + addOffset("", off) + "-1"
 }
 
 // loop generates the vector loop: for each statement in order, load each operand
@@ -457,31 +439,6 @@ func (e *emitter) expr(v loopir.Value) string {
 
 func (e *emitter) isFloat() bool {
 	return e.plan.SimdType == "Float32s" || e.plan.SimdType == "Float64s"
-}
-
-// checked wraps loopText so the operand lengths are verified before the loop
-// runs, and a loop with a limit of zero is skipped. Every slice's length is
-// checked against the limit up front, so a slice shorter than the limit still
-// panics with an index error, as the original loop would, instead of the simd
-// load silently returning a short, zero-padded partial result. The
-// destination needs that check only with an explicit limit: otherwise
-// len(Dst) is the limit and it trivially satisfies it.
-func (e *emitter) checked(loopText string) string {
-	limit := e.limit()
-	var checks strings.Builder
-	for _, access := range e.plan.Checked {
-		if e.plan.Bound == "" && access.Off == "" && e.plan.TripRef != nil && access.Ref.Obj == e.plan.TripRef.Obj {
-			continue
-		}
-		fmt.Fprintf(&checks, "_ = %s[%s]\n", access.Ref.Name, lastIndex(limit, access.Off))
-	}
-	if checks.Len() == 0 {
-		return loopText
-	}
-	if e.plan.NonEmpty {
-		return checks.String() + loopText
-	}
-	return "if " + limit + " > " + e.plan.Start + " {\n" + checks.String() + loopText + "\n}"
 }
 
 // invariants returns the loop-invariant operands of every store in evaluation

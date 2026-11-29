@@ -116,9 +116,11 @@ type Ref struct {
 	// Src is the source text of the slice expression when it is not a plain variable
 	// (x.f); the emitted code copies it into Name before the loop, which is the same
 	// slice on every iteration. Empty for a variable.
-	Src  string
-	Obj  types.Object
-	Elem types.Type
+	Src string
+	// Pointers are the pointers Src goes through (x, x.f), as source text.
+	Pointers []string
+	Obj      types.Object
+	Elem     types.Type
 }
 
 // Text is the slice as the source writes it.
