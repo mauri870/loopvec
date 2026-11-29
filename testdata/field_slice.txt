@@ -93,7 +93,7 @@ type Ints struct{ N []int32 }
 
 func Scale(v *Vec, a float32) {
 	_vcFloat32s0 := simd.BroadcastFloat32s(a)
-	if len(v.Values) > 0 {
+	{
 		_sv_Values := v.Values
 		for _i := 0; _i < len(v.Values); {
 			_v1, _n := simd.LoadFloat32sPart(_sv_Values[_i:])
@@ -104,67 +104,51 @@ func Scale(v *Vec, a float32) {
 }
 
 func Add(dst, a *Vec) {
-	if len(dst.Values) > 0 {
+	if a != nil && len(dst.Values) <= len(a.Values) && !_loopvecOverlap(dst.Values, a.Values) {
 		_sdst_Values, _sa_Values := dst.Values, a.Values
-		if _loopvecOverlap(_sdst_Values, _sa_Values) {
-			for i := range dst.Values {
-				dst.Values[i] += a.Values[i]
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = _sa_Values[len(dst.Values)-1]
-				for _i := 0; _i < len(dst.Values); {
-					_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
-					_v2, _ := simd.LoadFloat32sPart(_sa_Values[_i:])
-					_v1.Add(_v2).StorePart(_sdst_Values[_i:])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < len(dst.Values); {
+			_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
+			_v2, _ := simd.LoadFloat32sPart(_sa_Values[_i:])
+			_v1.Add(_v2).StorePart(_sdst_Values[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] += a.Values[i]
 		}
 	}
 }
 
 func Nested(v *Vec, n int) {
 	_vcFloat32s2 := simd.BroadcastFloat32s(2)
-	if n > 0 {
+	if n > 0 && v != nil && n <= len(v.Inner.Data) && n <= len(v.Other) && !_loopvecOverlap(v.Inner.Data, v.Other, 0, n, 0, n) {
 		_sv_Inner_Data, _sv_Other := v.Inner.Data, v.Other
-		if _loopvecOverlap(_sv_Inner_Data, _sv_Other, 0, n, 0, n) {
-			for i := 0; i < n; i++ {
-				v.Inner.Data[i] = v.Other[i] * 2
-			}
-		} else {
-			if n > 0 {
-				_ = _sv_Inner_Data[n-1]
-				_ = _sv_Other[n-1]
-				for _i := 0; _i < n; {
-					_v1, _n := simd.LoadFloat32sPart(_sv_Other[_i:n])
-					_v1.Mul(_vcFloat32s2).StorePart(_sv_Inner_Data[_i:n])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < n; {
+			_v1, _n := simd.LoadFloat32sPart(_sv_Other[_i:n])
+			_v1.Mul(_vcFloat32s2).StorePart(_sv_Inner_Data[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			v.Inner.Data[i] = v.Other[i] * 2
 		}
 	}
 }
 
 func Copy(dst, src *Vec) {
-	if len(dst.Values) > 0 {
+	if src != nil && len(dst.Values) <= len(src.Values) && !_loopvecOverlap(dst.Values, src.Values) {
 		_sdst_Values, _ssrc_Values := dst.Values, src.Values
-		if _loopvecOverlap(_sdst_Values, _ssrc_Values) {
-			for i := range dst.Values {
-				dst.Values[i] = src.Values[i]
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = _ssrc_Values[len(dst.Values)-1]
-				copy(_sdst_Values, _ssrc_Values)
-			}
+		copy(_sdst_Values, _ssrc_Values)
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] = src.Values[i]
 		}
 	}
 }
 
 func SumAll(v Ints) int32 {
 	var s int32
-	if len(v.N) > 0 {
+	{
 		_sv_N := v.N
 		{
 			_i := 0
@@ -191,21 +175,16 @@ func SumAll(v Ints) int32 {
 
 func Mixed(dst *Vec, src []float32) {
 	_vcFloat32s5 := simd.BroadcastFloat32s(1)
-	if len(dst.Values) > 0 {
+	if len(dst.Values) <= len(src) && !_loopvecOverlap(dst.Values, src) {
 		_sdst_Values := dst.Values
-		if _loopvecOverlap(_sdst_Values, src) {
-			for i := range dst.Values {
-				dst.Values[i] = src[i] + 1
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = src[len(dst.Values)-1]
-				for _i := 0; _i < len(dst.Values); {
-					_v1, _n := simd.LoadFloat32sPart(src[_i:])
-					_v1.Add(_vcFloat32s5).StorePart(_sdst_Values[_i:])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < len(dst.Values); {
+			_v1, _n := simd.LoadFloat32sPart(src[_i:])
+			_v1.Add(_vcFloat32s5).StorePart(_sdst_Values[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] = src[i] + 1
 		}
 	}
 }
@@ -245,7 +224,7 @@ type Ints struct{ N []int32 }
 
 func Scale(v *Vec, a float32) {
 	_vcFloat32s0 := simd.BroadcastFloat32s(a)
-	if len(v.Values) > 0 {
+	{
 		_sv_Values := v.Values
 		for _i := 0; _i < len(v.Values); {
 			_v1, _n := simd.LoadFloat32sPart(_sv_Values[_i:])
@@ -256,67 +235,51 @@ func Scale(v *Vec, a float32) {
 }
 
 func Add(dst, a *Vec) {
-	if len(dst.Values) > 0 {
+	if a != nil && len(dst.Values) <= len(a.Values) && !_loopvecOverlap(dst.Values, a.Values) {
 		_sdst_Values, _sa_Values := dst.Values, a.Values
-		if _loopvecOverlap(_sdst_Values, _sa_Values) {
-			for i := range dst.Values {
-				dst.Values[i] += a.Values[i]
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = _sa_Values[len(dst.Values)-1]
-				for _i := 0; _i < len(dst.Values); {
-					_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
-					_v2, _ := simd.LoadFloat32sPart(_sa_Values[_i:])
-					_v1.Add(_v2).StorePart(_sdst_Values[_i:])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < len(dst.Values); {
+			_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
+			_v2, _ := simd.LoadFloat32sPart(_sa_Values[_i:])
+			_v1.Add(_v2).StorePart(_sdst_Values[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] += a.Values[i]
 		}
 	}
 }
 
 func Nested(v *Vec, n int) {
 	_vcFloat32s2 := simd.BroadcastFloat32s(2)
-	if n > 0 {
+	if n > 0 && v != nil && n <= len(v.Inner.Data) && n <= len(v.Other) && !_loopvecOverlap(v.Inner.Data, v.Other, 0, n, 0, n) {
 		_sv_Inner_Data, _sv_Other := v.Inner.Data, v.Other
-		if _loopvecOverlap(_sv_Inner_Data, _sv_Other, 0, n, 0, n) {
-			for i := 0; i < n; i++ {
-				v.Inner.Data[i] = v.Other[i] * 2
-			}
-		} else {
-			if n > 0 {
-				_ = _sv_Inner_Data[n-1]
-				_ = _sv_Other[n-1]
-				for _i := 0; _i < n; {
-					_v1, _n := simd.LoadFloat32sPart(_sv_Other[_i:n])
-					_v1.Mul(_vcFloat32s2).StorePart(_sv_Inner_Data[_i:n])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < n; {
+			_v1, _n := simd.LoadFloat32sPart(_sv_Other[_i:n])
+			_v1.Mul(_vcFloat32s2).StorePart(_sv_Inner_Data[_i:n])
+			_i += _n
+		}
+	} else {
+		for i := 0; i < n; i++ {
+			v.Inner.Data[i] = v.Other[i] * 2
 		}
 	}
 }
 
 func Copy(dst, src *Vec) {
-	if len(dst.Values) > 0 {
+	if src != nil && len(dst.Values) <= len(src.Values) && !_loopvecOverlap(dst.Values, src.Values) {
 		_sdst_Values, _ssrc_Values := dst.Values, src.Values
-		if _loopvecOverlap(_sdst_Values, _ssrc_Values) {
-			for i := range dst.Values {
-				dst.Values[i] = src.Values[i]
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = _ssrc_Values[len(dst.Values)-1]
-				copy(_sdst_Values, _ssrc_Values)
-			}
+		copy(_sdst_Values, _ssrc_Values)
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] = src.Values[i]
 		}
 	}
 }
 
 func SumAll(v Ints) int32 {
 	var s int32
-	if len(v.N) > 0 {
+	{
 		_sv_N := v.N
 		{
 			_i := 0
@@ -339,21 +302,16 @@ func SumAll(v Ints) int32 {
 
 func Mixed(dst *Vec, src []float32) {
 	_vcFloat32s5 := simd.BroadcastFloat32s(1)
-	if len(dst.Values) > 0 {
+	if len(dst.Values) <= len(src) && !_loopvecOverlap(dst.Values, src) {
 		_sdst_Values := dst.Values
-		if _loopvecOverlap(_sdst_Values, src) {
-			for i := range dst.Values {
-				dst.Values[i] = src[i] + 1
-			}
-		} else {
-			if len(dst.Values) > 0 {
-				_ = src[len(dst.Values)-1]
-				for _i := 0; _i < len(dst.Values); {
-					_v1, _n := simd.LoadFloat32sPart(src[_i:])
-					_v1.Add(_vcFloat32s5).StorePart(_sdst_Values[_i:])
-					_i += _n
-				}
-			}
+		for _i := 0; _i < len(dst.Values); {
+			_v1, _n := simd.LoadFloat32sPart(src[_i:])
+			_v1.Add(_vcFloat32s5).StorePart(_sdst_Values[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst.Values {
+			dst.Values[i] = src[i] + 1
 		}
 	}
 }

@@ -40,19 +40,15 @@ import (
 
 func ScalFloat32s(dst, src []float32, f float32) {
 	_vcFloat32s0 := simd.BroadcastFloat32s(f)
-	if _loopvecOverlap(dst, src, 0, len(src), 0, len(src)) {
-		for i, v := range src {
-			dst[i] = v * f
+	if len(src) <= len(dst) && !_loopvecOverlap(dst, src, 0, len(src), 0, len(src)) {
+		for _i := 0; _i < len(src); {
+			_v1, _n := simd.LoadFloat32sPart(src[_i:len(src)])
+			_v1.Mul(_vcFloat32s0).StorePart(dst[_i:len(src)])
+			_i += _n
 		}
 	} else {
-		if len(src) > 0 {
-			_ = dst[len(src)-1]
-			_ = src[len(src)-1]
-			for _i := 0; _i < len(src); {
-				_v1, _n := simd.LoadFloat32sPart(src[_i:len(src)])
-				_v1.Mul(_vcFloat32s0).StorePart(dst[_i:len(src)])
-				_i += _n
-			}
+		for i, v := range src {
+			dst[i] = v * f
 		}
 	}
 }

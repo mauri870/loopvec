@@ -66,103 +66,85 @@ import (
 )
 
 func NegInt8s(dst, a []int8) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt8sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt8sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }
 
 func NegInt16s(dst, a []int16) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt16sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt16sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }
 
 func NegInt32s(dst, a []int32) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }
 
 func NegInt64s(dst, a []int64) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt64sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt64sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }
 
 func NegFloat32s(dst, a []float32) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }
 
 func NegFloat64s(dst, a []float64) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = -a[i]
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat64sPart(a[_i:])
+			_v1.Neg().StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat64sPart(a[_i:])
-				_v1.Neg().StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = -a[i]
 		}
 	}
 }

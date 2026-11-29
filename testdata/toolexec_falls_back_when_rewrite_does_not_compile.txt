@@ -48,4 +48,4 @@ func main() {
 -- want.out --
 [11 22 33]
 -- log.want --
-kept example.com/app/vec: rewritten source rejected: $WORK/vec/vec.go:27:6: _loopvecOverlap redeclared in this block
+kept example.com/app/vec: rewritten source rejected: $WORK/vec/vec.go:23:6: _loopvecOverlap redeclared in this block

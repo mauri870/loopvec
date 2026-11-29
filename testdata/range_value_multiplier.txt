@@ -58,21 +58,16 @@ import (
 )
 
 func Mix(dst, a, b []float32) {
-	if _loopvecOverlap(dst, a, 0, len(b), 0, len(b)) || _loopvecOverlap(dst, b, 0, len(b), 0, len(b)) {
-		for i, v := range b {
-			dst[i] = a[i]*v + b[i]
+	if len(b) <= len(dst) && len(b) <= len(a) && !_loopvecOverlap(dst, a, 0, len(b), 0, len(b)) && !_loopvecOverlap(dst, b, 0, len(b), 0, len(b)) {
+		for _i := 0; _i < len(b); {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:len(b)])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:len(b)])
+			_v1.MulAdd(_v2, _v2).StorePart(dst[_i:len(b)])
+			_i += _n
 		}
 	} else {
-		if len(b) > 0 {
-			_ = dst[len(b)-1]
-			_ = a[len(b)-1]
-			_ = b[len(b)-1]
-			for _i := 0; _i < len(b); {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:len(b)])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:len(b)])
-				_v1.MulAdd(_v2, _v2).StorePart(dst[_i:len(b)])
-				_i += _n
-			}
+		for i, v := range b {
+			dst[i] = a[i]*v + b[i]
 		}
 	}
 }

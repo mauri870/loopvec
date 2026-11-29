@@ -104,151 +104,119 @@ import (
 // The loop starts after the first element.
 func StartOne(dst, a []int32) {
 	_vcInt32s0 := simd.BroadcastInt32s(2)
-	if _loopvecOverlap(dst, a, 1, len(dst), 1, len(dst)) {
-		for i := 1; i < len(dst); i++ {
-			dst[i] = a[i] * 2
+	if len(dst) > 1 && len(dst) <= len(a) && !_loopvecOverlap(dst, a, 1, len(dst), 1, len(dst)) {
+		for _i := 1; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Mul(_vcInt32s0).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 1 {
-			_ = a[len(dst)-1]
-			for _i := 1; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v1.Mul(_vcInt32s0).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := 1; i < len(dst); i++ {
+			dst[i] = a[i] * 2
 		}
 	}
 }
 
 // The limit stops one short of len(dst): the last element must not be written.
 func Short(dst, a, b []int32) {
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) || _loopvecOverlap(dst, b, 0, len(dst)-1, 0, len(dst)-1) {
-		for i := 0; i < len(dst)-1; i++ {
-			dst[i] = a[i] + b[i]
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && len(dst)-1 <= len(b) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) && !_loopvecOverlap(dst, b, 0, len(dst)-1, 0, len(dst)-1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v2, _ := simd.LoadInt32sPart(b[_i : len(dst)-1])
+			_v1.Add(_v2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			_ = b[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v2, _ := simd.LoadInt32sPart(b[_i : len(dst)-1])
-				_v1.Add(_v2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i < len(dst)-1; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func Inclusive(dst, a []int32) {
 	_vcInt32s2 := simd.BroadcastInt32s(1)
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) {
-		for i := 0; i <= len(dst)-2; i++ {
-			dst[i] = a[i] - 1
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v1.Sub(_vcInt32s2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v1.Sub(_vcInt32s2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i <= len(dst)-2; i++ {
+			dst[i] = a[i] - 1
 		}
 	}
 }
 
 // Both ends are variables, so the loop may be empty or run past the data.
 func Window(dst, a, b []float32, lo, hi int) {
-	if _loopvecOverlap(dst, a, lo, hi, lo, hi) || _loopvecOverlap(dst, b, lo, hi, lo, hi) {
-		for i := lo; i < hi; i++ {
-			dst[i] = a[i] + b[i]
+	if lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && hi <= len(b) && !_loopvecOverlap(dst, a, lo, hi, lo, hi) && !_loopvecOverlap(dst, b, lo, hi, lo, hi) {
+		for _i := lo; _i < hi; {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:hi])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:hi])
+			_v1.Add(_v2).StorePart(dst[_i:hi])
+			_i += _n
 		}
 	} else {
-		if hi > lo {
-			_ = dst[hi-1]
-			_ = a[hi-1]
-			_ = b[hi-1]
-			for _i := lo; _i < hi; {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:hi])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:hi])
-				_v1.Add(_v2).StorePart(dst[_i:hi])
-				_i += _n
-			}
+		for i := lo; i < hi; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func Half(dst, a []int32) {
 	_vcInt32s4 := simd.BroadcastInt32s(7)
-	if _loopvecOverlap(dst, a, 0, len(dst)/2, 0, len(dst)/2) {
-		for i := 0; i < len(dst)/2; i++ {
-			dst[i] = a[i] ^ 7
+	if len(dst)/2 > 0 && len(dst)/2 <= len(dst) && len(dst)/2 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)/2, 0, len(dst)/2) {
+		for _i := 0; _i < len(dst)/2; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)/2])
+			_v1.Xor(_vcInt32s4).StorePart(dst[_i : len(dst)/2])
+			_i += _n
 		}
 	} else {
-		if len(dst)/2 > 0 {
-			_ = dst[(len(dst)/2)-1]
-			_ = a[(len(dst)/2)-1]
-			for _i := 0; _i < len(dst)/2; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)/2])
-				_v1.Xor(_vcInt32s4).StorePart(dst[_i : len(dst)/2])
-				_i += _n
-			}
+		for i := 0; i < len(dst)/2; i++ {
+			dst[i] = a[i] ^ 7
 		}
 	}
 }
 
 // Counting down, from an expression and to a variable.
 func Down(dst, a []int32, n, lo int) {
-	if _loopvecOverlap(dst, a, lo, n, lo, n) {
-		for i := n - 1; i >= lo; i-- {
-			dst[i] += a[i]
+	if lo >= 0 && n > lo && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, lo, n, lo, n) {
+		for _i := lo; _i < n; {
+			_v1, _n := simd.LoadInt32sPart(dst[_i:n])
+			_v2, _ := simd.LoadInt32sPart(a[_i:n])
+			_v1.Add(_v2).StorePart(dst[_i:n])
+			_i += _n
 		}
 	} else {
-		if n > lo {
-			_ = dst[n-1]
-			_ = a[n-1]
-			for _i := lo; _i < n; {
-				_v1, _n := simd.LoadInt32sPart(dst[_i:n])
-				_v2, _ := simd.LoadInt32sPart(a[_i:n])
-				_v1.Add(_v2).StorePart(dst[_i:n])
-				_i += _n
-			}
+		for i := n - 1; i >= lo; i-- {
+			dst[i] += a[i]
 		}
 	}
 }
 
 func DownStrict(dst, a []int32) {
 	_vcInt32s6 := simd.BroadcastInt32s(5)
-	if _loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) {
-		for i := len(dst) - 2; i > 0; i-- {
-			dst[i] = a[i] + 5
+	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) {
+		for _i := 1; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v1.Add(_vcInt32s6).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 1 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 1; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v1.Add(_vcInt32s6).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := len(dst) - 2; i > 0; i-- {
+			dst[i] = a[i] + 5
 		}
 	}
 }
 
 // A copy that starts at an offset.
 func CopyFrom(dst, src []int32, from int) {
-	if _loopvecOverlap(dst, src, from, len(dst), from, len(dst)) {
+	if from >= 0 && len(dst) > from && len(dst) <= len(src) && !_loopvecOverlap(dst, src, from, len(dst), from, len(dst)) {
+		copy(dst[from:], src[from:])
+	} else {
 		for i := from; i < len(dst); i++ {
 			dst[i] = src[i]
-		}
-	} else {
-		if len(dst) > from {
-			_ = src[len(dst)-1]
-			copy(dst[from:], src[from:])
 		}
 	}
 }
@@ -256,8 +224,7 @@ func CopyFrom(dst, src []int32, from int) {
 // A reduction over the inside of a slice.
 func SumInner(a []int32) int32 {
 	var s int32
-	if len(a)-1 > 1 {
-		_ = a[(len(a)-1)-1]
+	if len(a)-1 > 1 && len(a)-1 <= len(a) {
 		{
 			_i := 1
 			if (len(a)-1)-1 >= 64 {
@@ -276,6 +243,10 @@ func SumInner(a []int32) int32 {
 			for i := _i; i < len(a)-1; i++ {
 				s += a[i]
 			}
+		}
+	} else {
+		for i := 1; i < len(a)-1; i++ {
+			s += a[i]
 		}
 	}
 	return s
@@ -309,151 +280,119 @@ import (
 // The loop starts after the first element.
 func StartOne(dst, a []int32) {
 	_vcInt32s0 := simd.BroadcastInt32s(2)
-	if _loopvecOverlap(dst, a, 1, len(dst), 1, len(dst)) {
-		for i := 1; i < len(dst); i++ {
-			dst[i] = a[i] * 2
+	if len(dst) > 1 && len(dst) <= len(a) && !_loopvecOverlap(dst, a, 1, len(dst), 1, len(dst)) {
+		for _i := 1; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v1.Mul(_vcInt32s0).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 1 {
-			_ = a[len(dst)-1]
-			for _i := 1; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v1.Mul(_vcInt32s0).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := 1; i < len(dst); i++ {
+			dst[i] = a[i] * 2
 		}
 	}
 }
 
 // The limit stops one short of len(dst): the last element must not be written.
 func Short(dst, a, b []int32) {
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) || _loopvecOverlap(dst, b, 0, len(dst)-1, 0, len(dst)-1) {
-		for i := 0; i < len(dst)-1; i++ {
-			dst[i] = a[i] + b[i]
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && len(dst)-1 <= len(b) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) && !_loopvecOverlap(dst, b, 0, len(dst)-1, 0, len(dst)-1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v2, _ := simd.LoadInt32sPart(b[_i : len(dst)-1])
+			_v1.Add(_v2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			_ = b[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v2, _ := simd.LoadInt32sPart(b[_i : len(dst)-1])
-				_v1.Add(_v2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i < len(dst)-1; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func Inclusive(dst, a []int32) {
 	_vcInt32s2 := simd.BroadcastInt32s(1)
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) {
-		for i := 0; i <= len(dst)-2; i++ {
-			dst[i] = a[i] - 1
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v1.Sub(_vcInt32s2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v1.Sub(_vcInt32s2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i <= len(dst)-2; i++ {
+			dst[i] = a[i] - 1
 		}
 	}
 }
 
 // Both ends are variables, so the loop may be empty or run past the data.
 func Window(dst, a, b []float32, lo, hi int) {
-	if _loopvecOverlap(dst, a, lo, hi, lo, hi) || _loopvecOverlap(dst, b, lo, hi, lo, hi) {
-		for i := lo; i < hi; i++ {
-			dst[i] = a[i] + b[i]
+	if lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && hi <= len(b) && !_loopvecOverlap(dst, a, lo, hi, lo, hi) && !_loopvecOverlap(dst, b, lo, hi, lo, hi) {
+		for _i := lo; _i < hi; {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:hi])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:hi])
+			_v1.Add(_v2).StorePart(dst[_i:hi])
+			_i += _n
 		}
 	} else {
-		if hi > lo {
-			_ = dst[hi-1]
-			_ = a[hi-1]
-			_ = b[hi-1]
-			for _i := lo; _i < hi; {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:hi])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:hi])
-				_v1.Add(_v2).StorePart(dst[_i:hi])
-				_i += _n
-			}
+		for i := lo; i < hi; i++ {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
 
 func Half(dst, a []int32) {
 	_vcInt32s4 := simd.BroadcastInt32s(7)
-	if _loopvecOverlap(dst, a, 0, len(dst)/2, 0, len(dst)/2) {
-		for i := 0; i < len(dst)/2; i++ {
-			dst[i] = a[i] ^ 7
+	if len(dst)/2 > 0 && len(dst)/2 <= len(dst) && len(dst)/2 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)/2, 0, len(dst)/2) {
+		for _i := 0; _i < len(dst)/2; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)/2])
+			_v1.Xor(_vcInt32s4).StorePart(dst[_i : len(dst)/2])
+			_i += _n
 		}
 	} else {
-		if len(dst)/2 > 0 {
-			_ = dst[(len(dst)/2)-1]
-			_ = a[(len(dst)/2)-1]
-			for _i := 0; _i < len(dst)/2; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)/2])
-				_v1.Xor(_vcInt32s4).StorePart(dst[_i : len(dst)/2])
-				_i += _n
-			}
+		for i := 0; i < len(dst)/2; i++ {
+			dst[i] = a[i] ^ 7
 		}
 	}
 }
 
 // Counting down, from an expression and to a variable.
 func Down(dst, a []int32, n, lo int) {
-	if _loopvecOverlap(dst, a, lo, n, lo, n) {
-		for i := n - 1; i >= lo; i-- {
-			dst[i] += a[i]
+	if lo >= 0 && n > lo && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, lo, n, lo, n) {
+		for _i := lo; _i < n; {
+			_v1, _n := simd.LoadInt32sPart(dst[_i:n])
+			_v2, _ := simd.LoadInt32sPart(a[_i:n])
+			_v1.Add(_v2).StorePart(dst[_i:n])
+			_i += _n
 		}
 	} else {
-		if n > lo {
-			_ = dst[n-1]
-			_ = a[n-1]
-			for _i := lo; _i < n; {
-				_v1, _n := simd.LoadInt32sPart(dst[_i:n])
-				_v2, _ := simd.LoadInt32sPart(a[_i:n])
-				_v1.Add(_v2).StorePart(dst[_i:n])
-				_i += _n
-			}
+		for i := n - 1; i >= lo; i-- {
+			dst[i] += a[i]
 		}
 	}
 }
 
 func DownStrict(dst, a []int32) {
 	_vcInt32s6 := simd.BroadcastInt32s(5)
-	if _loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) {
-		for i := len(dst) - 2; i > 0; i-- {
-			dst[i] = a[i] + 5
+	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) {
+		for _i := 1; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v1.Add(_vcInt32s6).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 1 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 1; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v1.Add(_vcInt32s6).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := len(dst) - 2; i > 0; i-- {
+			dst[i] = a[i] + 5
 		}
 	}
 }
 
 // A copy that starts at an offset.
 func CopyFrom(dst, src []int32, from int) {
-	if _loopvecOverlap(dst, src, from, len(dst), from, len(dst)) {
+	if from >= 0 && len(dst) > from && len(dst) <= len(src) && !_loopvecOverlap(dst, src, from, len(dst), from, len(dst)) {
+		copy(dst[from:], src[from:])
+	} else {
 		for i := from; i < len(dst); i++ {
 			dst[i] = src[i]
-		}
-	} else {
-		if len(dst) > from {
-			_ = src[len(dst)-1]
-			copy(dst[from:], src[from:])
 		}
 	}
 }
@@ -461,8 +400,7 @@ func CopyFrom(dst, src []int32, from int) {
 // A reduction over the inside of a slice.
 func SumInner(a []int32) int32 {
 	var s int32
-	if len(a)-1 > 1 {
-		_ = a[(len(a)-1)-1]
+	if len(a)-1 > 1 && len(a)-1 <= len(a) {
 		{
 			_i := 1
 			if (len(a)-1)-1 >= 64 {
@@ -477,6 +415,10 @@ func SumInner(a []int32) int32 {
 			for i := _i; i < len(a)-1; i++ {
 				s += a[i]
 			}
+		}
+	} else {
+		for i := 1; i < len(a)-1; i++ {
+			s += a[i]
 		}
 	}
 	return s

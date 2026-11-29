@@ -41,18 +41,15 @@ import (
 
 func FillFromReverse(a, b []float32) {
 	_vcFloat32s0 := simd.BroadcastFloat32s(1)
-	if _loopvecOverlap(a, b) {
-		for i := len(a) - 1; i >= 0; i-- {
-			a[i] = b[i] + 1
+	if len(a) <= len(b) && !_loopvecOverlap(a, b) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadFloat32sPart(b[_i:])
+			_v1.Add(_vcFloat32s0).StorePart(a[_i:])
+			_i += _n
 		}
 	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadFloat32sPart(b[_i:])
-				_v1.Add(_vcFloat32s0).StorePart(a[_i:])
-				_i += _n
-			}
+		for i := len(a) - 1; i >= 0; i-- {
+			a[i] = b[i] + 1
 		}
 	}
 }

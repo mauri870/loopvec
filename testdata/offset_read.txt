@@ -83,44 +83,33 @@ import (
 
 // Reads one element ahead of the store: nothing the loop writes is read.
 func Diff(dst, a []float64) {
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
-		for i := 0; i < len(dst)-1; i++ {
-			dst[i] = a[i+1] - a[i]
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
+			_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
+			_v1.Sub(_v2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[len(dst)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
-				_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
-				_v1.Sub(_v2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i < len(dst)-1; i++ {
+			dst[i] = a[i+1] - a[i]
 		}
 	}
 }
 
 // Reads on both sides, and the same slice at three offsets.
 func Smooth(dst, a []int32) {
-	if _loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
-		for i := 1; i < len(dst)-1; i++ {
-			dst[i] = a[i-1] + a[i] + a[i+1]
+	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 && !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
+		for _i := 1; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i-1:])
+			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v3, _ := simd.LoadInt32sPart(a[_i+1:])
+			_v1.Add(_v2).Add(_v3).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 1 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-2]
-			_ = a[(len(dst)-1)-1]
-			_ = a[len(dst)-1]
-			for _i := 1; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i-1:])
-				_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v3, _ := simd.LoadInt32sPart(a[_i+1:])
-				_v1.Add(_v2).Add(_v3).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 1; i < len(dst)-1; i++ {
+			dst[i] = a[i-1] + a[i] + a[i+1]
 		}
 	}
 }
@@ -128,45 +117,36 @@ func Smooth(dst, a []int32) {
 // The offset is a variable.
 func Shift(dst, a []int32, off int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if _loopvecOverlap(dst, a) {
-		for i := 0; i < len(dst); i++ {
-			dst[i] = a[i+off] * 2
+	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
+			_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)+off-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i+off:])
-				_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := 0; i < len(dst); i++ {
+			dst[i] = a[i+off] * 2
 		}
 	}
 }
 
 // A copy from an offset.
 func CopyShift(dst, src []int32) {
-	if _loopvecOverlap(dst, src) {
+	if len(dst) <= len(src)-1 && !_loopvecOverlap(dst, src) {
+		copy(dst, src[1:])
+	} else {
 		for i := 0; i < len(dst); i++ {
 			dst[i] = src[i+1]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = src[len(dst)]
-			copy(dst, src[1:])
 		}
 	}
 }
 
 func CopyBehind(dst, src []int32) {
-	if _loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+	if len(dst) > 2 && len(dst)-2 <= len(src) && !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+		copy(dst[2:], src[0:])
+	} else {
 		for i := 2; i < len(dst); i++ {
 			dst[i] = src[i-2]
-		}
-	} else {
-		if len(dst) > 2 {
-			_ = src[len(dst)-3]
-			copy(dst[2:], src[0:])
 		}
 	}
 }
@@ -174,9 +154,7 @@ func CopyBehind(dst, src []int32) {
 // A reduction over neighboring elements.
 func SumPairs(a []int32) int32 {
 	var s int32
-	if len(a)-1 > 0 {
-		_ = a[(len(a)-1)-1]
-		_ = a[len(a)-1]
+	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 {
 		{
 			_i := 0
 			if len(a)-1 >= 64 {
@@ -196,6 +174,10 @@ func SumPairs(a []int32) int32 {
 			for i := _i; i < len(a)-1; i++ {
 				s += a[i] * a[i+1]
 			}
+		}
+	} else {
+		for i := 0; i < len(a)-1; i++ {
+			s += a[i] * a[i+1]
 		}
 	}
 	return s
@@ -228,44 +210,33 @@ import (
 
 // Reads one element ahead of the store: nothing the loop writes is read.
 func Diff(dst, a []float64) {
-	if _loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
-		for i := 0; i < len(dst)-1; i++ {
-			dst[i] = a[i+1] - a[i]
+	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
+		for _i := 0; _i < len(dst)-1; {
+			_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
+			_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
+			_v1.Sub(_v2).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 0 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[len(dst)-1]
-			_ = a[(len(dst)-1)-1]
-			for _i := 0; _i < len(dst)-1; {
-				_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
-				_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
-				_v1.Sub(_v2).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 0; i < len(dst)-1; i++ {
+			dst[i] = a[i+1] - a[i]
 		}
 	}
 }
 
 // Reads on both sides, and the same slice at three offsets.
 func Smooth(dst, a []int32) {
-	if _loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
-		for i := 1; i < len(dst)-1; i++ {
-			dst[i] = a[i-1] + a[i] + a[i+1]
+	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 && !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
+		for _i := 1; _i < len(dst)-1; {
+			_v1, _n := simd.LoadInt32sPart(a[_i-1:])
+			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
+			_v3, _ := simd.LoadInt32sPart(a[_i+1:])
+			_v1.Add(_v2).Add(_v3).StorePart(dst[_i : len(dst)-1])
+			_i += _n
 		}
 	} else {
-		if len(dst)-1 > 1 {
-			_ = dst[(len(dst)-1)-1]
-			_ = a[(len(dst)-1)-2]
-			_ = a[(len(dst)-1)-1]
-			_ = a[len(dst)-1]
-			for _i := 1; _i < len(dst)-1; {
-				_v1, _n := simd.LoadInt32sPart(a[_i-1:])
-				_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
-				_v3, _ := simd.LoadInt32sPart(a[_i+1:])
-				_v1.Add(_v2).Add(_v3).StorePart(dst[_i : len(dst)-1])
-				_i += _n
-			}
+		for i := 1; i < len(dst)-1; i++ {
+			dst[i] = a[i-1] + a[i] + a[i+1]
 		}
 	}
 }
@@ -273,45 +244,36 @@ func Smooth(dst, a []int32) {
 // The offset is a variable.
 func Shift(dst, a []int32, off int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if _loopvecOverlap(dst, a) {
-		for i := 0; i < len(dst); i++ {
-			dst[i] = a[i+off] * 2
+	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
+			_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)+off-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i+off:])
-				_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := 0; i < len(dst); i++ {
+			dst[i] = a[i+off] * 2
 		}
 	}
 }
 
 // A copy from an offset.
 func CopyShift(dst, src []int32) {
-	if _loopvecOverlap(dst, src) {
+	if len(dst) <= len(src)-1 && !_loopvecOverlap(dst, src) {
+		copy(dst, src[1:])
+	} else {
 		for i := 0; i < len(dst); i++ {
 			dst[i] = src[i+1]
-		}
-	} else {
-		if len(dst) > 0 {
-			_ = src[len(dst)]
-			copy(dst, src[1:])
 		}
 	}
 }
 
 func CopyBehind(dst, src []int32) {
-	if _loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+	if len(dst) > 2 && len(dst)-2 <= len(src) && !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+		copy(dst[2:], src[0:])
+	} else {
 		for i := 2; i < len(dst); i++ {
 			dst[i] = src[i-2]
-		}
-	} else {
-		if len(dst) > 2 {
-			_ = src[len(dst)-3]
-			copy(dst[2:], src[0:])
 		}
 	}
 }
@@ -319,9 +281,7 @@ func CopyBehind(dst, src []int32) {
 // A reduction over neighboring elements.
 func SumPairs(a []int32) int32 {
 	var s int32
-	if len(a)-1 > 0 {
-		_ = a[(len(a)-1)-1]
-		_ = a[len(a)-1]
+	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 {
 		{
 			_i := 0
 			if len(a)-1 >= 64 {
@@ -337,6 +297,10 @@ func SumPairs(a []int32) int32 {
 			for i := _i; i < len(a)-1; i++ {
 				s += a[i] * a[i+1]
 			}
+		}
+	} else {
+		for i := 0; i < len(a)-1; i++ {
+			s += a[i] * a[i+1]
 		}
 	}
 	return s

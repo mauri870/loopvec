@@ -14,7 +14,7 @@ stdout -count=1 '^--- \S+/a/ops\.go$'
 stdout -count=1 '^\+\+\+ \S+/a/ops\.go$'
 stdout -count=1 '^--- \S+/b/ops\.go$'
 stdout -count=1 '^\+\+\+ \S+/b/ops\.go$'
-stdout -count=2 '^@@ -1,7 \+1,43 @@$'
+stdout -count=2 '^@@ -1,7 \+1,39 @@$'
 cmpenv stderr both.stderr
 cmp a/ops.go a/ops.go.orig
 cmp b/ops.go b/ops.go.orig
@@ -93,20 +93,16 @@ import (
 )
 
 func AddInt32s(dst, a, b []int32) {
-	if _loopvecOverlap(dst, a) || _loopvecOverlap(dst, b) {
-		for i := range dst {
-			dst[i] = a[i] + b[i]
+	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v2, _ := simd.LoadInt32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v2, _ := simd.LoadInt32sPart(b[_i:])
-				_v1.Add(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
@@ -137,20 +133,16 @@ import (
 )
 
 func AddInt32s(dst, a, b []int32) {
-	if _loopvecOverlap(dst, a) || _loopvecOverlap(dst, b) {
-		for i := range dst {
-			dst[i] = a[i] + b[i]
+	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v2, _ := simd.LoadInt32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v2, _ := simd.LoadInt32sPart(b[_i:])
-				_v1.Add(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }
@@ -180,20 +172,16 @@ import (
 )
 
 func AddInt32s(dst, a, b []int32) {
-	if _loopvecOverlap(dst, a) || _loopvecOverlap(dst, b) {
-		for i := range dst {
-			dst[i] = a[i] + b[i]
+	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v2, _ := simd.LoadInt32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v2, _ := simd.LoadInt32sPart(b[_i:])
-				_v1.Add(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i] + b[i]
 		}
 	}
 }

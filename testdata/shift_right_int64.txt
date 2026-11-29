@@ -54,35 +54,29 @@ import (
 )
 
 func Shr64Const(dst, a []int64) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = a[i] >> 2
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt64sPart(a[_i:])
+			_v1.ShiftAllRight(uint64(2)).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt64sPart(a[_i:])
-				_v1.ShiftAllRight(uint64(2)).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i] >> 2
 		}
 	}
 }
 
 func Shr64Var(dst, a []int64, n uint) {
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] = a[i] >> n
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt64sPart(a[_i:])
+			_v1.ShiftAllRight(uint64(n)).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt64sPart(a[_i:])
-				_v1.ShiftAllRight(uint64(n)).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i] >> n
 		}
 	}
 }

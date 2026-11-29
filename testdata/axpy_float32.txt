@@ -40,20 +40,16 @@ import (
 
 func AxpyFloat32s(dst, a []float32, alpha float32, b []float32) {
 	_vcAFloat32s0 := simd.BroadcastFloat32s(alpha)
-	if _loopvecOverlap(dst, a) || _loopvecOverlap(dst, b) {
-		for i := range dst {
-			dst[i] = a[i]*alpha + b[i]
+	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(a[_i:])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:])
+			_v1.MulAdd(_vcAFloat32s0, _v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			_ = b[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadFloat32sPart(a[_i:])
-				_v2, _ := simd.LoadFloat32sPart(b[_i:])
-				_v1.MulAdd(_vcAFloat32s0, _v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] = a[i]*alpha + b[i]
 		}
 	}
 }

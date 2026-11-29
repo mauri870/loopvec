@@ -40,19 +40,16 @@ import (
 
 func DaxpyInt32s(dst, a []int32) {
 	_vcAInt32s0 := simd.BroadcastInt32s(3)
-	if _loopvecOverlap(dst, a) {
-		for i := range dst {
-			dst[i] += a[i] * 3
+	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v2, _ := simd.LoadInt32sPart(dst[_i:])
+			_v1.Mul(_vcAInt32s0).Add(_v2).StorePart(dst[_i:])
+			_i += _n
 		}
 	} else {
-		if len(dst) > 0 {
-			_ = a[len(dst)-1]
-			for _i := 0; _i < len(dst); {
-				_v1, _n := simd.LoadInt32sPart(a[_i:])
-				_v2, _ := simd.LoadInt32sPart(dst[_i:])
-				_v1.Mul(_vcAInt32s0).Add(_v2).StorePart(dst[_i:])
-				_i += _n
-			}
+		for i := range dst {
+			dst[i] += a[i] * 3
 		}
 	}
 }

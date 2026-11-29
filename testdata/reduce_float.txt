@@ -131,8 +131,7 @@ func Sum(a []float32) float32 {
 // A product feeding a sum is one multiply-add.
 func Dot(a, b []float64) float64 {
 	var s float64
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 32 {
@@ -173,6 +172,10 @@ func Dot(a, b []float64) float64 {
 				v := a[i]
 				s = s + v*b[i]
 			}
+		}
+	} else {
+		for i, v := range a {
+			s = s + v*b[i]
 		}
 	}
 	return s
@@ -221,8 +224,7 @@ func Product(a []float32) float32 {
 // Two folds in one loop, and an int limit.
 func SumAndSquares(a []float64, n int) (float64, float64) {
 	var s, q float64
-	if n > 0 {
-		_ = a[n-1]
+	if n > 0 && n <= len(a) {
 		{
 			_i := 0
 			if n >= 32 {
@@ -276,6 +278,11 @@ func SumAndSquares(a []float64, n int) (float64, float64) {
 				q += a[i] * a[i]
 			}
 		}
+	} else {
+		for i := 0; i < n; i++ {
+			s += a[i]
+			q += a[i] * a[i]
+		}
 	}
 	return s, q
 }
@@ -285,8 +292,7 @@ func SumAndSquares(a []float64, n int) (float64, float64) {
 func Moments(x, w []float64, mean, std float64) (s, sumWeights float64) {
 	_vcFloat64s4_1 := simd.BroadcastFloat64s(mean)
 	_vcFloat64s4_2 := simd.BroadcastFloat64s(std)
-	if len(x) > 0 {
-		_ = w[len(x)-1]
+	if len(x) <= len(w) {
 		{
 			_i := 0
 			if len(x) >= 32 {
@@ -352,6 +358,12 @@ func Moments(x, w []float64, mean, std float64) (s, sumWeights float64) {
 				sumWeights += w[i]
 			}
 		}
+	} else {
+		for i, v := range x {
+			z := (v - mean) / std
+			s += w[i] * z * z * z
+			sumWeights += w[i]
+		}
 	}
 	return s, sumWeights
 }
@@ -401,8 +413,7 @@ func Sum(a []float32) float32 {
 // A product feeding a sum is one multiply-add.
 func Dot(a, b []float64) float64 {
 	var s float64
-	if len(a) > 0 {
-		_ = b[len(a)-1]
+	if len(a) <= len(b) {
 		{
 			_i := 0
 			if len(a) >= 32 {
@@ -439,6 +450,10 @@ func Dot(a, b []float64) float64 {
 				v := a[i]
 				s = s + v*b[i]
 			}
+		}
+	} else {
+		for i, v := range a {
+			s = s + v*b[i]
 		}
 	}
 	return s
@@ -487,8 +502,7 @@ func Product(a []float32) float32 {
 // Two folds in one loop, and an int limit.
 func SumAndSquares(a []float64, n int) (float64, float64) {
 	var s, q float64
-	if n > 0 {
-		_ = a[n-1]
+	if n > 0 && n <= len(a) {
 		{
 			_i := 0
 			if n >= 32 {
@@ -534,6 +548,11 @@ func SumAndSquares(a []float64, n int) (float64, float64) {
 				q += a[i] * a[i]
 			}
 		}
+	} else {
+		for i := 0; i < n; i++ {
+			s += a[i]
+			q += a[i] * a[i]
+		}
 	}
 	return s, q
 }
@@ -543,8 +562,7 @@ func SumAndSquares(a []float64, n int) (float64, float64) {
 func Moments(x, w []float64, mean, std float64) (s, sumWeights float64) {
 	_vcFloat64s4_1 := simd.BroadcastFloat64s(mean)
 	_vcFloat64s4_2 := simd.BroadcastFloat64s(std)
-	if len(x) > 0 {
-		_ = w[len(x)-1]
+	if len(x) <= len(w) {
 		{
 			_i := 0
 			if len(x) >= 32 {
@@ -601,6 +619,12 @@ func Moments(x, w []float64, mean, std float64) (s, sumWeights float64) {
 				s += w[i] * z * z * z
 				sumWeights += w[i]
 			}
+		}
+	} else {
+		for i, v := range x {
+			z := (v - mean) / std
+			s += w[i] * z * z * z
+			sumWeights += w[i]
 		}
 	}
 	return s, sumWeights
