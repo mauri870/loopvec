@@ -155,8 +155,13 @@ safety argument stays structural:
 There is no shape whitelist: lowering builds a value tree of any depth, and
 the capability table (`checkOps` in `plan.go`) decides whether simd can express
 each operation on the element type. What bounds acceptance is structural: the
-index and invariant rules above, and the slice budget (`maxSlices`). Widening
-what lowering builds changes which packages `loopvec-toolexec` rewrites in a
+index and invariant rules above, and the slice budget (`maxSlices`). A loop that
+passes all of this is still refused when a name would mean something else in the
+emitted code (`names.go`): an identifier in the function that begins with an
+underscore, as every name loopvec adds does, or a name the emitted code uses (`len`,
+`simd`, an element type, ...) that is declared again around the loop or, for a
+reduction, by its header. When the emitter starts using another predeclared name,
+add it to `emittedNames`. Widening what lowering builds changes which packages `loopvec-toolexec` rewrites in a
 whole-program build (it skips `crypto`, and rewrites nothing when the build tests
 a package simd depends on, because the wrapper cannot yet rewrite a test variant
 of one). Before widening, run the old and new binaries with `-json` over the
