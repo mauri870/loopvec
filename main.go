@@ -254,8 +254,9 @@ type jsonCandidate struct {
 }
 
 // processPkgJSON prints one JSON line per candidate loop in pkg to stdout:
-// every loop with at least an indexed-assignment body, whether or not it got
-// vectorized. Files with a build constraint are skipped, matching rewrite.File.
+// every loop that got vectorized, and those that did not but come close; see
+// analysis.AnalyzeExplain. Files with a build constraint are skipped, matching
+// rewrite.File.
 func processPkgJSON(fset *token.FileSet, pkg *packages.Package, allowMethods bool) error {
 	info := pkg.TypesInfo
 	if info == nil {
