@@ -58,7 +58,7 @@ import (
 )
 
 func Two(a, b, x, y []float32) {
-	if len(a) <= len(x) && len(a) <= len(y) && len(a) <= len(b) && !_loopvecOverlap(a, x, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, y, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(x, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(y, b, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(a, x, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, y, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(x, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(y, b, 0, len(a), 0, len(a)) && len(a) <= len(x) && len(a) <= len(y) && len(a) <= len(b) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:len(a)])
 			_v2, _ := simd.LoadFloat32sPart(y[_i:len(a)])
@@ -76,7 +76,7 @@ func Two(a, b, x, y []float32) {
 
 func Chain(a, b, c []int32) {
 	_vcInt32s1_1 := simd.BroadcastInt32s(2)
-	if len(a) <= len(c) && len(a) <= len(b) && !_loopvecOverlap(a, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, b, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(a, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, b, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, b, 0, len(a), 0, len(a)) && len(a) <= len(c) && len(a) <= len(b) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:len(a)])
 			_v2, _ := simd.LoadInt32sPart(c[_i:len(a)])
@@ -95,7 +95,7 @@ func Chain(a, b, c []int32) {
 
 func Fill(a, b, x []float64, n int) {
 	_vcFloat64s2_1 := simd.BroadcastFloat64s(1)
-	if n > 0 && n <= len(a) && n <= len(x) && n <= len(b) && !_loopvecOverlap(a, x, 0, n, 0, n) && !_loopvecOverlap(a, b, 0, n, 0, n) && !_loopvecOverlap(x, b, 0, n, 0, n) {
+	if !_loopvecOverlap(a, x, 0, n, 0, n) && !_loopvecOverlap(a, b, 0, n, 0, n) && !_loopvecOverlap(x, b, 0, n, 0, n) && n > 0 && n <= len(a) && n <= len(x) && n <= len(b) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadFloat64sPart(x[_i:n])
 			_v1.StorePart(a[_i:n])

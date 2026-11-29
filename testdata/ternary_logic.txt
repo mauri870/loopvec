@@ -157,7 +157,7 @@ import (
 )
 
 func AndNot(dst, a, b []int32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v2, _ := simd.LoadInt32sPart(b[_i:])
@@ -172,7 +172,7 @@ func AndNot(dst, a, b []int32) {
 }
 
 func Xor3(dst, a, b, c []int32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v2, _ := simd.LoadInt32sPart(b[_i:])
@@ -188,7 +188,7 @@ func Xor3(dst, a, b, c []int32) {
 }
 
 func NotAndOr(dst, a, b, c []int64) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt64sPart(a[_i:])
 			_v2, _ := simd.LoadInt64sPart(b[_i:])
@@ -204,7 +204,7 @@ func NotAndOr(dst, a, b, c []int64) {
 }
 
 func AndOrTemp(dst, a, b, c []int16) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(a, dst) && !_loopvecOverlap(b, dst) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(a, dst) && !_loopvecOverlap(b, dst) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt16sPart(a[_i:])
 			_v2, _ := simd.LoadInt16sPart(b[_i:])
@@ -222,7 +222,7 @@ func AndOrTemp(dst, a, b, c []int16) {
 }
 
 func UnsignedAndNotXor(dst, a, b, c []uint32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v2, _ := simd.LoadUint32sPart(b[_i:])

@@ -227,23 +227,20 @@ func version(plan *loopir.Plan, original, vector string) string {
 }
 
 // conditions lists what has to hold for the vector code to do what the original loop
-// does: the loop runs forward over indexes that are not negative, no pointer it reaches
-// a slice through is nil, every slice is long enough for every index it is used at, and
-// no stored slice shares memory with another slice of the loop. They are evaluated in
-// order, and none can overflow or panic when those before it hold.
+// does: no pointer it reaches a slice through is nil, no stored slice shares memory with
+// another slice of the loop, the loop runs forward over indexes that are not negative,
+// and every slice is long enough for every index it is used at. None can panic when
+// those before it hold. Only the arguments of the overlap checks can overflow, and then
+// one of the conditions after them does not hold.
 //
-// The first one also covers a limit that is one more than the loop's own last index
+// The overlap checks are calls. After a call in an && chain the compiler keeps the
+// outcome in a variable, and no longer knows what the conditions before it say. The
+// vector loop needs the lengths to go without bounds checks, so they come last.
+//
+// The range also covers a limit that is one more than the loop's own last index
 // (i <= n-1). If n-1 wraps around, n is the smallest int, and the original loop runs.
 func conditions(plan *loopir.Plan) []string {
 	var conds []string
-	_, err := strconv.ParseInt(plan.Start, 10, 64)
-	literalStart := err == nil
-	if !literalStart {
-		conds = append(conds, operand(plan.Start)+" >= 0")
-	}
-	if !plan.NonEmpty && (plan.Start != "0" || plan.TripRef == nil) {
-		conds = append(conds, plan.Limit+" > "+plan.Start)
-	}
 	// Evaluating the limit already goes through the pointers of its own slice.
 	checked := map[string]bool{}
 	if plan.TripRef != nil {
@@ -258,6 +255,27 @@ func conditions(plan *loopir.Plan) []string {
 				conds = append(conds, pointer+" != nil")
 			}
 		}
+	}
+	// Two slices that share memory at an offset make the scalar loop carry values
+	// from one iteration to a later one. LLVM, GCC and HotSpot's C2 also compare
+	// address ranges before a loop they cannot prove free of that.
+	for _, pair := range plan.Overlaps {
+		args := pair[0].Text() + ", " + pair[1].Text()
+		if plan.Bound != "" || plan.Start != "0" {
+			// The loop runs over part of the slices: compare what it touches.
+			aLo, aHi := window(plan, pair[0])
+			bLo, bHi := window(plan, pair[1])
+			args = strings.Join([]string{args, aLo, aHi, bLo, bHi}, ", ")
+		}
+		conds = append(conds, "!_loopvecOverlap("+args+")")
+	}
+	_, err := strconv.ParseInt(plan.Start, 10, 64)
+	literalStart := err == nil
+	if !literalStart {
+		conds = append(conds, operand(plan.Start)+" >= 0")
+	}
+	if !plan.NonEmpty && (plan.Start != "0" || plan.TripRef == nil) {
+		conds = append(conds, plan.Limit+" > "+plan.Start)
 	}
 	for _, access := range plan.Checked {
 		length := "len(" + access.Ref.Text() + ")"
@@ -283,19 +301,6 @@ func conditions(plan *loopir.Plan) []string {
 			}
 			conds = append(conds, operand(plan.Limit)+access.Off+" <= "+length)
 		}
-	}
-	// Two slices that share memory at an offset make the scalar loop carry values
-	// from one iteration to a later one. LLVM, GCC and HotSpot's C2 also compare
-	// address ranges before a loop they cannot prove free of that.
-	for _, pair := range plan.Overlaps {
-		args := pair[0].Text() + ", " + pair[1].Text()
-		if plan.Bound != "" || plan.Start != "0" {
-			// The loop runs over part of the slices: compare what it touches.
-			aLo, aHi := window(plan, pair[0])
-			bLo, bHi := window(plan, pair[1])
-			args = strings.Join([]string{args, aLo, aHi, bLo, bHi}, ", ")
-		}
-		conds = append(conds, "!_loopvecOverlap("+args+")")
 	}
 	return conds
 }

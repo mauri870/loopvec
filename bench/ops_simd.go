@@ -9,7 +9,7 @@ import (
 )
 
 func AddFloat32s(dst, a, b []float32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])
@@ -24,7 +24,7 @@ func AddFloat32s(dst, a, b []float32) {
 }
 
 func MulFloat32s(dst, a, b []float32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])
@@ -49,7 +49,7 @@ func ScalFloat32s(x []float32, c float32) {
 
 func AxpyFloat32s(dst, a []float32, alpha float32, b []float32) {
 	_vcAFloat32s3 := simd.BroadcastFloat32s(alpha)
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])
@@ -66,7 +66,7 @@ func AxpyFloat32s(dst, a []float32, alpha float32, b []float32) {
 func MixFloat32s(dst, a, b []float32, alpha, beta float32) {
 	_vcAFloat32s4 := simd.BroadcastFloat32s(alpha)
 	_vcBFloat32s4 := simd.BroadcastFloat32s(beta)
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])
@@ -81,7 +81,7 @@ func MixFloat32s(dst, a, b []float32, alpha, beta float32) {
 }
 
 func NegFloat32s(dst, src []float32) {
-	if len(dst) <= len(src) && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(src[_i:])
 			_v1.Neg().StorePart(dst[_i:])
@@ -95,7 +95,7 @@ func NegFloat32s(dst, src []float32) {
 }
 
 func DivFloat32s(dst, a, b []float32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])
@@ -111,7 +111,7 @@ func DivFloat32s(dst, a, b []float32) {
 
 func DaxpyFloat32s(dst, a []float32, alpha float32) {
 	_vcAFloat32s7 := simd.BroadcastFloat32s(alpha)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(dst[_i:])
@@ -143,7 +143,7 @@ func FillUint8s(dst []byte) {
 
 func ReverseIncFloat32s(dst, src []float32) {
 	_vcFloat32s10 := simd.BroadcastFloat32s(1)
-	if len(dst) <= len(src) && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(src[_i:])
 			_v1.Add(_vcFloat32s10).StorePart(dst[_i:])
@@ -157,7 +157,7 @@ func ReverseIncFloat32s(dst, src []float32) {
 }
 
 func CopyFloat32s(dst, src []float32) {
-	if len(dst) <= len(src) && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
 		copy(dst, src)
 	} else {
 		for i := range dst {
@@ -167,7 +167,7 @@ func CopyFloat32s(dst, src []float32) {
 }
 
 func AndNotUint64s(dst, a, b []uint64) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint64sPart(a[_i:])
 			_v2, _ := simd.LoadUint64sPart(b[_i:])
@@ -182,7 +182,7 @@ func AndNotUint64s(dst, a, b []uint64) {
 }
 
 func AbsFloat32s(dst, a []float32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v1.Abs().StorePart(dst[_i:])
@@ -196,7 +196,7 @@ func AbsFloat32s(dst, a []float32) {
 }
 
 func SqrtFloat32s(dst, a []float32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v1.Sqrt().StorePart(dst[_i:])
@@ -212,7 +212,7 @@ func SqrtFloat32s(dst, a []float32) {
 func ClampInt32s(dst, a []int32, lo, hi int32) {
 	_vcAInt32s15 := simd.BroadcastInt32s(lo)
 	_vcBInt32s15 := simd.BroadcastInt32s(hi)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Max(_vcAInt32s15).Min(_vcBInt32s15).StorePart(dst[_i:])
@@ -226,7 +226,7 @@ func ClampInt32s(dst, a []int32, lo, hi int32) {
 }
 
 func ShrInt32s(dst, a []int32, n uint) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.ShiftAllRight(uint64(n)).StorePart(dst[_i:])
@@ -240,7 +240,7 @@ func ShrInt32s(dst, a []int32, n uint) {
 }
 
 func ShlUint32s(dst, a []uint32, n uint) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v1.ShiftAllLeft(uint64(n)).StorePart(dst[_i:])
@@ -255,7 +255,7 @@ func ShlUint32s(dst, a []uint32, n uint) {
 
 func NormalizeFloat32s(auth, delta []float32, norm float32) {
 	_vcFloat32s18_1 := simd.BroadcastFloat32s(norm)
-	if len(auth) <= len(delta) && !_loopvecOverlap(auth, delta, 0, len(auth), 0, len(auth)) {
+	if !_loopvecOverlap(auth, delta, 0, len(auth), 0, len(auth)) && len(auth) <= len(delta) {
 		for _i := 0; _i < len(auth); {
 			_v1, _n := simd.LoadFloat32sPart(auth[_i:len(auth)])
 			_v1.Div(_vcFloat32s18_1).StorePart(auth[_i:len(auth)])
@@ -273,7 +273,7 @@ func NormalizeFloat32s(auth, delta []float32, norm float32) {
 }
 
 func ChainInt32s(a, b, c, e []int32) {
-	if len(a) <= len(b) && len(a) <= len(c) && len(a) <= len(e) && !_loopvecOverlap(b, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, e, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, e, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(b, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, e, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, e, 0, len(a), 0, len(a)) && len(a) <= len(b) && len(a) <= len(c) && len(a) <= len(e) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(b[_i:len(a)])
 			_v2, _ := simd.LoadInt32sPart(c[_i:len(a)])
@@ -296,7 +296,7 @@ func ChainInt32s(a, b, c, e []int32) {
 func WideInt32s(dst, a, b, c []int32, k, m int32) {
 	_vcInt32s20_1 := simd.BroadcastInt32s(k)
 	_vcInt32s20_2 := simd.BroadcastInt32s(k * m)
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v2, _ := simd.LoadInt32sPart(b[_i:])
@@ -573,7 +573,7 @@ func DotFloat64s(a, b []float64) float64 {
 }
 
 func AddWindowFloat32s(dst, a, b []float32, lo, hi int) {
-	if lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && hi <= len(b) && !_loopvecOverlap(dst, a, lo, hi, lo, hi) && !_loopvecOverlap(dst, b, lo, hi, lo, hi) {
+	if !_loopvecOverlap(dst, a, lo, hi, lo, hi) && !_loopvecOverlap(dst, b, lo, hi, lo, hi) && lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && hi <= len(b) {
 		for _i := lo; _i < hi; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:hi])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:hi])
@@ -589,7 +589,7 @@ func AddWindowFloat32s(dst, a, b []float32, lo, hi int) {
 
 func ScaleInnerFloat32s(dst, a []float32, k float32) {
 	_vcFloat32s29 := simd.BroadcastFloat32s(k)
-	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) {
+	if !_loopvecOverlap(dst, a, 1, len(dst)-1, 1, len(dst)-1) && len(dst)-1 > 1 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a) {
 		for _i := 1; _i < len(dst)-1; {
 			_v1, _n := simd.LoadFloat32sPart(a[_i : len(dst)-1])
 			_v1.Mul(_vcFloat32s29).StorePart(dst[_i : len(dst)-1])
@@ -603,7 +603,7 @@ func ScaleInnerFloat32s(dst, a []float32, k float32) {
 }
 
 func IncDownFloat32s(dst, a []float32, hi, lo int) {
-	if lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && !_loopvecOverlap(dst, a, lo, hi, lo, hi) {
+	if !_loopvecOverlap(dst, a, lo, hi, lo, hi) && lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) {
 		for _i := lo; _i < hi; {
 			_v1, _n := simd.LoadFloat32sPart(dst[_i:hi])
 			_v2, _ := simd.LoadFloat32sPart(a[_i:hi])
@@ -618,7 +618,7 @@ func IncDownFloat32s(dst, a []float32, hi, lo int) {
 }
 
 func DiffInt32s(dst, a []int32) {
-	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) {
 		for _i := 0; _i < len(dst)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+1:])
 			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
@@ -633,7 +633,7 @@ func DiffInt32s(dst, a []int32) {
 }
 
 func SmoothInt32s(dst, a []int32) {
-	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 && !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 {
 		for _i := 1; _i < len(dst)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i-1:])
 			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
@@ -650,7 +650,7 @@ func SmoothInt32s(dst, a []int32) {
 
 func ShiftInt32s(dst, a []int32, off int) {
 	_vcInt32s33 := simd.BroadcastInt32s(3)
-	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && off >= 0 && off <= len(a)-len(dst) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
 			_v1.Mul(_vcInt32s33).StorePart(dst[_i:])
@@ -664,7 +664,7 @@ func ShiftInt32s(dst, a []int32, off int) {
 }
 
 func AccumRowInt32s(work, a []int32, row, lda int) {
-	if row*lda >= 0 && row*lda <= len(a)-len(work) && !_loopvecOverlap(work, a) {
+	if !_loopvecOverlap(work, a) && row*lda >= 0 && row*lda <= len(a)-len(work) {
 		for _i := 0; _i < len(work); {
 			_v1, _n := simd.LoadInt32sPart(work[_i:])
 			_v2, _ := simd.LoadInt32sPart(a[_i+(row*lda):])
@@ -679,7 +679,7 @@ func AccumRowInt32s(work, a []int32, row, lda int) {
 }
 
 func ShiftAddInt32s(a, b []int32) {
-	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 && len(a)-1 <= len(b) && !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) {
+	if !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 && len(a)-1 <= len(b) {
 		for _i := 0; _i < len(a)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+1:])
 			_v2, _ := simd.LoadInt32sPart(b[_i : len(a)-1])
@@ -695,7 +695,7 @@ func ShiftAddInt32s(a, b []int32) {
 
 func ReadAfterStoreInt32s(a, b, d []int32) {
 	_vcInt32s36_1 := simd.BroadcastInt32s(2)
-	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(b) && len(a)-1 <= len(d) && len(a)-1 <= len(a)-1 && !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(a, d, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(b, d, 0, len(a)-1, 0, len(a)-1) {
+	if !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(a, d, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(b, d, 0, len(a)-1, 0, len(a)-1) && len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(b) && len(a)-1 <= len(d) && len(a)-1 <= len(a)-1 {
 		for _i := 0; _i < len(a)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+1:])
 			_v2, _ := simd.LoadInt32sPart(b[_i : len(a)-1])
@@ -718,7 +718,7 @@ func ReadAfterStoreInt32s(a, b, d []int32) {
 
 func ReLUFloat32s(dst, x []float32) {
 	_vcAFloat32s37 := simd.BroadcastFloat32s(0)
-	if len(dst) <= len(x) && !_loopvecOverlap(dst, x) {
+	if !_loopvecOverlap(dst, x) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_vcAFloat32s37.IfElse(_v1.Less(_vcAFloat32s37), _v1).StorePart(dst[_i:])
@@ -738,7 +738,7 @@ func ReLUFloat32s(dst, x []float32) {
 func LeakyReLUFloat32s(dst, x []float32, alpha float32) {
 	_vcAFloat32s38 := simd.BroadcastFloat32s(0)
 	_vcBFloat32s38 := simd.BroadcastFloat32s(alpha)
-	if len(dst) <= len(x) && !_loopvecOverlap(dst, x) {
+	if !_loopvecOverlap(dst, x) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_v1.IfElse(_v1.Greater(_vcAFloat32s38), _v1.Mul(_vcBFloat32s38)).StorePart(dst[_i:])
@@ -758,7 +758,7 @@ func LeakyReLUFloat32s(dst, x []float32, alpha float32) {
 func ReLU6Float32s(dst, x []float32) {
 	_vcFloat32s39_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s39_3 := simd.BroadcastFloat32s(6)
-	if len(dst) <= len(x) && !_loopvecOverlap(dst, x) {
+	if !_loopvecOverlap(dst, x) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_vcFloat32s39_1.IfElse(_v1.Less(_vcFloat32s39_1), _vcFloat32s39_3.IfElse(_v1.Greater(_vcFloat32s39_3), _v1)).StorePart(dst[_i:])
@@ -781,7 +781,7 @@ func SignFloat32s(dst, x []float32) {
 	_vcFloat32s40_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s40_2 := simd.BroadcastFloat32s(1)
 	_vcFloat32s40_4 := simd.BroadcastFloat32s(-1)
-	if len(dst) <= len(x) && !_loopvecOverlap(dst, x) {
+	if !_loopvecOverlap(dst, x) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_vcFloat32s40_2.IfElse(_v1.Greater(_vcFloat32s40_1), _vcFloat32s40_4.IfElse(_v1.Less(_vcFloat32s40_1), _vcFloat32s40_1)).StorePart(dst[_i:])
@@ -826,7 +826,7 @@ func ScaleFieldFloat32s(v *Vec, a float32) {
 }
 
 func AddFieldFloat32s(dst, a *Vec) {
-	if a != nil && len(dst.Values) <= len(a.Values) && !_loopvecOverlap(dst.Values, a.Values) {
+	if a != nil && !_loopvecOverlap(dst.Values, a.Values) && len(dst.Values) <= len(a.Values) {
 		_sdst_Values, _sa_Values := dst.Values, a.Values
 		for _i := 0; _i < len(dst.Values); {
 			_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
@@ -845,7 +845,7 @@ func HardSwishFloat32s(dst, x []float32) {
 	_vcFloat32s44_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s44_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s44_4 := simd.BroadcastFloat32s(6)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1.Add(_vcFloat32s44_1)
@@ -870,7 +870,7 @@ func HardSigmoidFloat32s(dst, x []float32) {
 	_vcFloat32s45_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s45_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s45_4 := simd.BroadcastFloat32s(6)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1.Add(_vcFloat32s45_1)

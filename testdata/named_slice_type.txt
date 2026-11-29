@@ -57,7 +57,7 @@ func Ones(v Values) {
 }
 
 func AddValues(dst, a, b Values) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(a[_i:])
 			_v2, _ := simd.LoadFloat64sPart(b[_i:])

@@ -43,7 +43,7 @@ func AddIndex(dst, a []int32) {
 
 func MulIdx(dst, a []int32, n int32) {
 	_vcInt32s0 := simd.BroadcastInt32s(n)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Mul(_vcInt32s0).StorePart(dst[_i:])

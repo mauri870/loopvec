@@ -185,9 +185,11 @@ reversal), no new dependence checking is needed, just a wider clause match.
 The replacement of a loop is `if conditions { vector code } else { original loop }`
 (`version` and `conditions` in `rewriter.go`): indexes not negative, no nil pointer on
 the way to a slice, every slice long enough, no overlap. Nothing in the vector code may
-panic or differ for inputs the conditions let through, and no condition may overflow. The
+panic or differ for inputs the conditions let through, and no condition may panic. The
 original loop then keeps panics exact: where it panics, the message, and what was stored
-or summed before. See `fallback_exact.txt`.
+or summed before. See `fallback_exact.txt`. The length conditions come last: the compiler
+forgets what the conditions before a call (`_loopvecOverlap`) say, and the vector loop
+needs the lengths to go without bounds checks.
 
 ## The rewriter has no idea about loop direction
 

@@ -60,7 +60,7 @@ import (
 )
 
 func Define(a, b, c []int32) {
-	if len(a) <= len(b) && len(a) <= len(c) && !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) {
+	if !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) && len(a) <= len(b) && len(a) <= len(c) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(b[_i:])
 			_v2, _ := simd.LoadInt32sPart(c[_i:])
@@ -79,7 +79,7 @@ func Define(a, b, c []int32) {
 func Outer(a, b, c []int32) {
 	var s int32
 	_vcInt32s1_1 := simd.BroadcastInt32s(3)
-	if len(a) <= len(b) && len(a) <= len(c) && !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) {
+	if !_loopvecOverlap(b, a) && !_loopvecOverlap(c, a) && len(a) <= len(b) && len(a) <= len(c) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(b[_i:])
 			_v2, _ := simd.LoadInt32sPart(c[_i:])
@@ -97,7 +97,7 @@ func Outer(a, b, c []int32) {
 
 func Chain(a, b, c, e []int32) {
 	var x int32
-	if len(a) <= len(b) && len(a) <= len(c) && len(a) <= len(e) && !_loopvecOverlap(b, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, e, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, e, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(b, c, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(b, e, 0, len(a), 0, len(a)) && !_loopvecOverlap(c, a, 0, len(a), 0, len(a)) && !_loopvecOverlap(a, e, 0, len(a), 0, len(a)) && len(a) <= len(b) && len(a) <= len(c) && len(a) <= len(e) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(b[_i:len(a)])
 			_v2, _ := simd.LoadInt32sPart(c[_i:len(a)])

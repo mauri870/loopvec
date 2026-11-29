@@ -122,7 +122,7 @@ func HardSwish(dst, x []float32) {
 	_vcFloat32s0_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s0_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s0_4 := simd.BroadcastFloat32s(6)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1.Add(_vcFloat32s0_1)
@@ -147,7 +147,7 @@ func HardSigmoid(dst, x []float32) {
 	_vcFloat32s1_1 := simd.BroadcastFloat32s(3)
 	_vcFloat32s1_2 := simd.BroadcastFloat32s(0)
 	_vcFloat32s1_4 := simd.BroadcastFloat32s(6)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1.Add(_vcFloat32s1_1)
@@ -173,7 +173,7 @@ func HardSigmoid(dst, x []float32) {
 func ClampInt(dst, x []int32, lo, hi int32) {
 	_vcInt32s2_1 := simd.BroadcastInt32s(lo)
 	_vcInt32s2_3 := simd.BroadcastInt32s(hi)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(x[_i:])
 			_t1 := _v1
@@ -202,7 +202,7 @@ func SiLUSoftsign(dst, x []float32) {
 	_vcFloat32s3_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s3_2 := simd.BroadcastFloat32s(0.5)
 	_vcFloat32s3_3 := simd.BroadcastFloat32s(1)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1
@@ -227,7 +227,7 @@ func SiLUCubic(dst, x []float32) {
 	_vcFloat32s4_5 := simd.BroadcastFloat32s(48)
 	_vcFloat32s4_6 := simd.BroadcastFloat32s(4)
 	_vcFloat32s4_7 := simd.BroadcastFloat32s(0.5)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:])
 			_t1 := _v1
@@ -257,7 +257,7 @@ func Mixed(dst, x []float64) {
 	_vcFloat64s5_3 := simd.BroadcastFloat64s(10)
 	_vcFloat64s5_4 := simd.BroadcastFloat64s(100)
 	_vcFloat64s5_5 := simd.BroadcastFloat64s(-10)
-	if len(dst) <= len(x) && !_loopvecOverlap(x, dst) {
+	if !_loopvecOverlap(x, dst) && len(dst) <= len(x) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(x[_i:])
 			_t1 := _v1.Mul(_vcFloat64s5_1)

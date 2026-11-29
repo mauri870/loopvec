@@ -70,7 +70,7 @@ import (
 
 // Depth 4: the histogram merge shape.
 func Merge(h, h0, h1, h2, h3 []uint16) {
-	if len(h) <= len(h0) && len(h) <= len(h1) && len(h) <= len(h2) && len(h) <= len(h3) && !_loopvecOverlap(h, h0) && !_loopvecOverlap(h, h1) && !_loopvecOverlap(h, h2) && !_loopvecOverlap(h, h3) {
+	if !_loopvecOverlap(h, h0) && !_loopvecOverlap(h, h1) && !_loopvecOverlap(h, h2) && !_loopvecOverlap(h, h3) && len(h) <= len(h0) && len(h) <= len(h1) && len(h) <= len(h2) && len(h) <= len(h3) {
 		for _i := 0; _i < len(h); {
 			_v1, _n := simd.LoadUint16sPart(h0[_i:])
 			_v2, _ := simd.LoadUint16sPart(h1[_i:])
@@ -91,7 +91,7 @@ func Merge(h, h0, h1, h2, h3 []uint16) {
 func Poly(dst, a, b, c []int32, k, m int32) {
 	_vcInt32s1_1 := simd.BroadcastInt32s(k)
 	_vcInt32s1_2 := simd.BroadcastInt32s(k * m)
-	if len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && !_loopvecOverlap(dst, c) && len(dst) <= len(a) && len(dst) <= len(b) && len(dst) <= len(c) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v2, _ := simd.LoadInt32sPart(b[_i:])
@@ -109,7 +109,7 @@ func Poly(dst, a, b, c []int32, k, m int32) {
 // A scalar on the left of a subtraction is not swapped.
 func SubFrom(dst, a []float64, k float64) {
 	_vcFloat64s2 := simd.BroadcastFloat64s(k)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(a[_i:])
 			_vcFloat64s2.Sub(_v1).StorePart(dst[_i:])
@@ -131,7 +131,7 @@ func FillVar(dst []float64, k float64) {
 }
 
 func ShiftSum(dst, a, b []uint32, n uint) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v2, _ := simd.LoadUint32sPart(b[_i:])

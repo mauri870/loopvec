@@ -79,7 +79,7 @@ import (
 
 // Reads the element ahead of the one it writes, from the slice it writes.
 func ShiftAdd(a, b []int32) {
-	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 && len(a)-1 <= len(b) && !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) {
+	if !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(a)-1 && len(a)-1 <= len(b) {
 		for _i := 0; _i < len(a)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+1:])
 			_v2, _ := simd.LoadInt32sPart(b[_i : len(a)-1])
@@ -107,7 +107,7 @@ func ShiftLeft(a []int32, k int) {
 // The read of a[i+1] follows stores to a, but still sees the old value.
 func ReadAfterStore(a, b, d []int32) {
 	_vcInt32s2_1 := simd.BroadcastInt32s(2)
-	if len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(b) && len(a)-1 <= len(d) && len(a)-1 <= len(a)-1 && !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(a, d, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(b, d, 0, len(a)-1, 0, len(a)-1) {
+	if !_loopvecOverlap(a, b, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(a, d, 0, len(a)-1+1, 0, len(a)-1) && !_loopvecOverlap(b, d, 0, len(a)-1, 0, len(a)-1) && len(a)-1 > 0 && len(a)-1 <= len(a) && len(a)-1 <= len(b) && len(a)-1 <= len(d) && len(a)-1 <= len(a)-1 {
 		for _i := 0; _i < len(a)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+1:])
 			_v2, _ := simd.LoadInt32sPart(b[_i : len(a)-1])
@@ -130,7 +130,7 @@ func ReadAfterStore(a, b, d []int32) {
 
 // Both offset reads come before the store to a.
 func Pair(a, x, y []int32) {
-	if len(a)-2 > 0 && len(a)-2 <= len(x) && len(a)-2 <= len(a)-2 && len(a)-2 <= len(a) && len(a)-2 <= len(y) && len(a)-2 <= len(a)-1 && !_loopvecOverlap(x, a, 0, len(a)-2, 0, len(a)-2+2) && !_loopvecOverlap(x, y, 0, len(a)-2, 0, len(a)-2) && !_loopvecOverlap(a, y, 0, len(a)-2+2, 0, len(a)-2) {
+	if !_loopvecOverlap(x, a, 0, len(a)-2, 0, len(a)-2+2) && !_loopvecOverlap(x, y, 0, len(a)-2, 0, len(a)-2) && !_loopvecOverlap(a, y, 0, len(a)-2+2, 0, len(a)-2) && len(a)-2 > 0 && len(a)-2 <= len(x) && len(a)-2 <= len(a)-2 && len(a)-2 <= len(a) && len(a)-2 <= len(y) && len(a)-2 <= len(a)-1 {
 		for _i := 0; _i < len(a)-2; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+2:])
 			_v2, _ := simd.LoadInt32sPart(a[_i+1:])
@@ -149,7 +149,7 @@ func Pair(a, x, y []int32) {
 
 // Only the first half of the slices is touched.
 func AddHalf(b, xx, a []int32) {
-	if len(b)/2 > 0 && len(b)/2 <= len(b) && len(b)/2 <= len(xx) && len(b)/2 <= len(a) && !_loopvecOverlap(b, xx, 0, len(b)/2, 0, len(b)/2) && !_loopvecOverlap(b, a, 0, len(b)/2, 0, len(b)/2) {
+	if !_loopvecOverlap(b, xx, 0, len(b)/2, 0, len(b)/2) && !_loopvecOverlap(b, a, 0, len(b)/2, 0, len(b)/2) && len(b)/2 > 0 && len(b)/2 <= len(b) && len(b)/2 <= len(xx) && len(b)/2 <= len(a) {
 		for _i := 0; _i < len(b)/2; {
 			_v1, _n := simd.LoadInt32sPart(xx[_i : len(b)/2])
 			_v2, _ := simd.LoadInt32sPart(a[_i : len(b)/2])

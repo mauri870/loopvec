@@ -39,7 +39,7 @@ import (
 )
 
 func NegFloat32s(dst, src []float32) {
-	if len(dst) <= len(src) && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(src[_i:])
 			_v1.Neg().StorePart(dst[_i:])

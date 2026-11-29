@@ -60,7 +60,7 @@ import (
 
 func ReluInt32s(dst, a []int32) {
 	_vcInt32s0 := simd.BroadcastInt32s(0)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Max(_vcInt32s0).StorePart(dst[_i:])
@@ -76,7 +76,7 @@ func ReluInt32s(dst, a []int32) {
 func ClampInt32s(dst, a []int32, lo, hi int32) {
 	_vcAInt32s1 := simd.BroadcastInt32s(lo)
 	_vcBInt32s1 := simd.BroadcastInt32s(hi)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Max(_vcAInt32s1).Min(_vcBInt32s1).StorePart(dst[_i:])
@@ -90,7 +90,7 @@ func ClampInt32s(dst, a []int32, lo, hi int32) {
 }
 
 func MinUint8s(dst, a, b []uint8) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint8sPart(a[_i:])
 			_v2, _ := simd.LoadUint8sPart(b[_i:])

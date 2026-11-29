@@ -78,7 +78,7 @@ import (
 )
 
 func NotInt8s(dst, a []int8) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt8sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -92,7 +92,7 @@ func NotInt8s(dst, a []int8) {
 }
 
 func NotInt16s(dst, a []int16) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt16sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -106,7 +106,7 @@ func NotInt16s(dst, a []int16) {
 }
 
 func NotInt32s(dst, a []int32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -120,7 +120,7 @@ func NotInt32s(dst, a []int32) {
 }
 
 func NotInt64s(dst, a []int64) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt64sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -134,7 +134,7 @@ func NotInt64s(dst, a []int64) {
 }
 
 func NotUint8s(dst, a []uint8) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint8sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -148,7 +148,7 @@ func NotUint8s(dst, a []uint8) {
 }
 
 func NotUint16s(dst, a []uint16) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint16sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -162,7 +162,7 @@ func NotUint16s(dst, a []uint16) {
 }
 
 func NotUint32s(dst, a []uint32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])
@@ -176,7 +176,7 @@ func NotUint32s(dst, a []uint32) {
 }
 
 func NotUint64s(dst, a []uint64) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint64sPart(a[_i:])
 			_v1.Not().StorePart(dst[_i:])

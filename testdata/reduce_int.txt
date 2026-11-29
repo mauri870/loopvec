@@ -374,7 +374,7 @@ func SumReverse(a []int16) int16 {
 func SumAndScale(dst, a []int32) int32 {
 	var sum int32
 	_vcInt32s9_1 := simd.BroadcastInt32s(3)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		{
 			_i := 0
 			if len(dst) >= 64 {
@@ -688,7 +688,7 @@ func SumReverse(a []int16) int16 {
 func SumAndScale(dst, a []int32) int32 {
 	var sum int32
 	_vcInt32s9_1 := simd.BroadcastInt32s(3)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		{
 			_i := 0
 			if len(dst) >= 64 {

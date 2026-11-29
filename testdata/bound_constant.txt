@@ -38,7 +38,7 @@ import (
 
 func Saxpy16(a float32, x, y []float32) {
 	_vcAFloat32s0 := simd.BroadcastFloat32s(a)
-	if 16 <= len(y) && 16 <= len(x) && !_loopvecOverlap(y, x, 0, 16, 0, 16) {
+	if !_loopvecOverlap(y, x, 0, 16, 0, 16) && 16 <= len(y) && 16 <= len(x) {
 		for _i := 0; _i < 16; {
 			_v1, _n := simd.LoadFloat32sPart(x[_i:16])
 			_v2, _ := simd.LoadFloat32sPart(y[_i:16])

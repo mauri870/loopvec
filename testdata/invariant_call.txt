@@ -120,7 +120,7 @@ func FillBits32(out []float32, bits uint32) {
 
 func ScaleByInf(dst, a []float64) {
 	_vcFloat64s5 := simd.BroadcastFloat64s(math.Inf(1))
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(a[_i:])
 			_v1.Mul(_vcFloat64s5).StorePart(dst[_i:])

@@ -82,7 +82,7 @@ import (
 )
 
 func Abs64(dst, a []float64) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(a[_i:])
 			_v1.Abs().StorePart(dst[_i:])
@@ -96,7 +96,7 @@ func Abs64(dst, a []float64) {
 }
 
 func Abs32(dst, a []float32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v1.Abs().StorePart(dst[_i:])
@@ -110,7 +110,7 @@ func Abs32(dst, a []float32) {
 }
 
 func Sqrt32(dst, a []float32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v1.Sqrt().StorePart(dst[_i:])
@@ -141,7 +141,7 @@ func InvSqrt(a []float64) {
 }
 
 func AbsDiff(dst, a, b []float64) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat64sPart(a[_i:])
 			_v2, _ := simd.LoadFloat64sPart(b[_i:])

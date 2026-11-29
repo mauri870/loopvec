@@ -66,7 +66,7 @@ import (
 )
 
 func ShlConst(dst, a []uint32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v1.ShiftAllLeft(uint64(3)).StorePart(dst[_i:])
@@ -80,7 +80,7 @@ func ShlConst(dst, a []uint32) {
 }
 
 func ShlWide(dst, a []uint32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint32sPart(a[_i:])
 			_v1.ShiftAllLeft(uint64(40)).StorePart(dst[_i:])
@@ -94,7 +94,7 @@ func ShlWide(dst, a []uint32) {
 }
 
 func ShrVar(dst, a []int32, n uint) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.ShiftAllRight(uint64(n)).StorePart(dst[_i:])
@@ -116,7 +116,7 @@ func ShlAssign(a []uint16) {
 }
 
 func ShrUint64(dst, a []uint64, n uint8) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint64sPart(a[_i:])
 			_v1.ShiftAllRight(uint64(n)).StorePart(dst[_i:])

@@ -39,7 +39,7 @@ import (
 )
 
 func AddFloat32s(dst, a, b []float32) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadFloat32sPart(a[_i:])
 			_v2, _ := simd.LoadFloat32sPart(b[_i:])

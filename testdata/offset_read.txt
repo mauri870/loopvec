@@ -83,7 +83,7 @@ import (
 
 // Reads one element ahead of the store: nothing the loop writes is read.
 func Diff(dst, a []float64) {
-	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) {
 		for _i := 0; _i < len(dst)-1; {
 			_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
 			_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
@@ -99,7 +99,7 @@ func Diff(dst, a []float64) {
 
 // Reads on both sides, and the same slice at three offsets.
 func Smooth(dst, a []int32) {
-	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 && !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 {
 		for _i := 1; _i < len(dst)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i-1:])
 			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
@@ -117,7 +117,7 @@ func Smooth(dst, a []int32) {
 // The offset is a variable.
 func Shift(dst, a []int32, off int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && off >= 0 && off <= len(a)-len(dst) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
 			_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
@@ -132,7 +132,7 @@ func Shift(dst, a []int32, off int) {
 
 // A copy from an offset.
 func CopyShift(dst, src []int32) {
-	if len(dst) <= len(src)-1 && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src)-1 {
 		copy(dst, src[1:])
 	} else {
 		for i := 0; i < len(dst); i++ {
@@ -142,7 +142,7 @@ func CopyShift(dst, src []int32) {
 }
 
 func CopyBehind(dst, src []int32) {
-	if len(dst) > 2 && len(dst)-2 <= len(src) && !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+	if !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) && len(dst) > 2 && len(dst)-2 <= len(src) {
 		copy(dst[2:], src[0:])
 	} else {
 		for i := 2; i < len(dst); i++ {
@@ -210,7 +210,7 @@ import (
 
 // Reads one element ahead of the store: nothing the loop writes is read.
 func Diff(dst, a []float64) {
-	if len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) && !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 0, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 0 && len(dst)-1 <= len(dst) && len(dst)-1 <= len(a)-1 && len(dst)-1 <= len(a) {
 		for _i := 0; _i < len(dst)-1; {
 			_v1, _n := simd.LoadFloat64sPart(a[_i+1:])
 			_v2, _ := simd.LoadFloat64sPart(a[_i : len(dst)-1])
@@ -226,7 +226,7 @@ func Diff(dst, a []float64) {
 
 // Reads on both sides, and the same slice at three offsets.
 func Smooth(dst, a []int32) {
-	if len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 && !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) {
+	if !_loopvecOverlap(dst, a, 1, len(dst)-1, 0, len(dst)-1+1) && len(dst)-1 > 1 && len(dst)-1 <= len(dst) && (len(dst)-1)-1 <= len(a) && len(dst)-1 <= len(a) && len(dst)-1 <= len(a)-1 {
 		for _i := 1; _i < len(dst)-1; {
 			_v1, _n := simd.LoadInt32sPart(a[_i-1:])
 			_v2, _ := simd.LoadInt32sPart(a[_i : len(dst)-1])
@@ -244,7 +244,7 @@ func Smooth(dst, a []int32) {
 // The offset is a variable.
 func Shift(dst, a []int32, off int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && off >= 0 && off <= len(a)-len(dst) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
 			_v1.Mul(_vcInt32s2).StorePart(dst[_i:])
@@ -259,7 +259,7 @@ func Shift(dst, a []int32, off int) {
 
 // A copy from an offset.
 func CopyShift(dst, src []int32) {
-	if len(dst) <= len(src)-1 && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src)-1 {
 		copy(dst, src[1:])
 	} else {
 		for i := 0; i < len(dst); i++ {
@@ -269,7 +269,7 @@ func CopyShift(dst, src []int32) {
 }
 
 func CopyBehind(dst, src []int32) {
-	if len(dst) > 2 && len(dst)-2 <= len(src) && !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) {
+	if !_loopvecOverlap(dst, src, 2, len(dst), 0, len(dst)) && len(dst) > 2 && len(dst)-2 <= len(src) {
 		copy(dst[2:], src[0:])
 	} else {
 		for i := 2; i < len(dst); i++ {

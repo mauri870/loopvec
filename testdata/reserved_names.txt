@@ -148,7 +148,7 @@ import (
 
 func Blank(dst, a []int32, _p0 int) {
 	_vcInt32s0 := simd.BroadcastInt32s(1)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Add(_vcInt32s0).StorePart(dst[_i:])
@@ -163,7 +163,7 @@ func Blank(dst, a []int32, _p0 int) {
 
 func MaxAfterLoop(dst, a []int32) int32 {
 	_vcInt32s1 := simd.BroadcastInt32s(1)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Add(_vcInt32s1).StorePart(dst[_i:])
@@ -185,7 +185,7 @@ func MaxAfterLoop(dst, a []int32) int32 {
 
 func RangeN(dst, a []int32, n int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if n > 0 && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, 0, n, 0, n) {
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
 			_v1.Add(_vcInt32s2).StorePart(dst[_i:n])
@@ -200,7 +200,7 @@ func RangeN(dst, a []int32, n int) {
 
 func DownN(dst, a []int32, n int) {
 	_vcInt32s3 := simd.BroadcastInt32s(3)
-	if n > 0 && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, 0, n, 0, n) {
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
 			_v1.Add(_vcInt32s3).StorePart(dst[_i:n])
@@ -215,7 +215,7 @@ func DownN(dst, a []int32, n int) {
 
 func IndexLen(dst, a []int32) {
 	_vcInt32s4 := simd.BroadcastInt32s(4)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Add(_vcInt32s4).StorePart(dst[_i:])
@@ -230,7 +230,7 @@ func IndexLen(dst, a []int32) {
 
 func ValueNamedSlice(dst, a []int32) {
 	_vcInt32s5 := simd.BroadcastInt32s(5)
-	if len(a) <= len(dst) && !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) && len(a) <= len(dst) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:len(a)])
 			_v1.Add(_vcInt32s5).StorePart(dst[_i:len(a)])

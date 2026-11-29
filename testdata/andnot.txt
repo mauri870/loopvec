@@ -63,7 +63,7 @@ import (
 type Colors []uint64
 
 func AndNotUint64s(dst, a, b []uint64) {
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint64sPart(a[_i:])
 			_v2, _ := simd.LoadUint64sPart(b[_i:])
@@ -78,7 +78,7 @@ func AndNotUint64s(dst, a, b []uint64) {
 }
 
 func AndNotInPlace(dst []int32, mask []int32) {
-	if len(dst) <= len(mask) && !_loopvecOverlap(dst, mask) {
+	if !_loopvecOverlap(dst, mask) && len(dst) <= len(mask) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(dst[_i:])
 			_v2, _ := simd.LoadInt32sPart(mask[_i:])
@@ -94,7 +94,7 @@ func AndNotInPlace(dst []int32, mask []int32) {
 
 func AndNotScalar(dst, a []byte, mask byte) {
 	_vcUint8s2 := simd.BroadcastUint8s(mask)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadUint8sPart(a[_i:])
 			_v1.AndNot(_vcUint8s2).StorePart(dst[_i:])
@@ -108,7 +108,7 @@ func AndNotScalar(dst, a []byte, mask byte) {
 }
 
 func Feasible(feasible, used, adjacent Colors) {
-	if len(feasible) <= len(used) && len(feasible) <= len(adjacent) && !_loopvecOverlap(feasible, used) && !_loopvecOverlap(feasible, adjacent) {
+	if !_loopvecOverlap(feasible, used) && !_loopvecOverlap(feasible, adjacent) && len(feasible) <= len(used) && len(feasible) <= len(adjacent) {
 		for _i := 0; _i < len(feasible); {
 			_v1, _n := simd.LoadUint64sPart(used[_i:])
 			_v2, _ := simd.LoadUint64sPart(adjacent[_i:])

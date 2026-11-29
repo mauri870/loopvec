@@ -604,7 +604,7 @@ func SumN(a []int32, n int, s *int32) {
 
 func Short(dst, a []int32) {
 	_vcInt32s1 := simd.BroadcastInt32s(1)
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
 			_v1.Add(_vcInt32s1).StorePart(dst[_i:])
@@ -619,7 +619,7 @@ func Short(dst, a []int32) {
 
 func From(dst, a []int32, lo, hi int) {
 	_vcInt32s2 := simd.BroadcastInt32s(2)
-	if lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) && !_loopvecOverlap(dst, a, lo, hi, lo, hi) {
+	if !_loopvecOverlap(dst, a, lo, hi, lo, hi) && lo >= 0 && hi > lo && hi <= len(dst) && hi <= len(a) {
 		for _i := lo; _i < hi; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:hi])
 			_v1.Add(_vcInt32s2).StorePart(dst[_i:hi])
@@ -635,7 +635,7 @@ func From(dst, a []int32, lo, hi int) {
 // n-1 wraps around for the smallest int.
 func Inclusive(dst, a []int32, n int) {
 	_vcInt32s3 := simd.BroadcastInt32s(3)
-	if n > 0 && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, 0, n, 0, n) {
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
 			_v1.Add(_vcInt32s3).StorePart(dst[_i:n])
@@ -650,7 +650,7 @@ func Inclusive(dst, a []int32, n int) {
 
 func Inclusive2(dst, a []int32, n int) {
 	_vcInt32s4 := simd.BroadcastInt32s(4)
-	if n-2 > 0 && n-2 <= len(dst) && n-2 <= len(a) && !_loopvecOverlap(dst, a, 0, n-2, 0, n-2) {
+	if !_loopvecOverlap(dst, a, 0, n-2, 0, n-2) && n-2 > 0 && n-2 <= len(dst) && n-2 <= len(a) {
 		for _i := 0; _i < n-2; {
 			_v1, _n := simd.LoadInt32sPart(a[_i : n-2])
 			_v1.Add(_vcInt32s4).StorePart(dst[_i : n-2])
@@ -665,7 +665,7 @@ func Inclusive2(dst, a []int32, n int) {
 
 func Down(dst, a []int32, n int) {
 	_vcInt32s5 := simd.BroadcastInt32s(5)
-	if n > 0 && n <= len(dst) && n <= len(a) && !_loopvecOverlap(dst, a, 0, n, 0, n) {
+	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
 			_v1.Add(_vcInt32s5).StorePart(dst[_i:n])
@@ -680,7 +680,7 @@ func Down(dst, a []int32, n int) {
 
 func Offset(dst, a []int32, off int) {
 	_vcInt32s6 := simd.BroadcastInt32s(6)
-	if off >= 0 && off <= len(a)-len(dst) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && off >= 0 && off <= len(a)-len(dst) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
 			_v1.Add(_vcInt32s6).StorePart(dst[_i:])
@@ -695,7 +695,7 @@ func Offset(dst, a []int32, off int) {
 
 func OffsetFrom(dst, a []int32, lo, hi, off int) {
 	_vcInt32s7 := simd.BroadcastInt32s(7)
-	if lo >= 0 && hi > lo && hi <= len(dst) && off >= -lo && off <= len(a)-hi && !_loopvecOverlap(dst, a, lo, hi, lo+(min(0, off)), hi+(max(0, off))) {
+	if !_loopvecOverlap(dst, a, lo, hi, lo+(min(0, off)), hi+(max(0, off))) && lo >= 0 && hi > lo && hi <= len(dst) && off >= -lo && off <= len(a)-hi {
 		for _i := lo; _i < hi; {
 			_v1, _n := simd.LoadInt32sPart(a[_i+off:])
 			_v1.Add(_vcInt32s7).StorePart(dst[_i:hi])
@@ -710,7 +710,7 @@ func OffsetFrom(dst, a []int32, lo, hi, off int) {
 
 func Back(dst, a []int32, lo int) {
 	_vcInt32s8 := simd.BroadcastInt32s(8)
-	if lo >= 0 && len(dst) > lo && lo >= 2 && len(dst)-2 <= len(a) && !_loopvecOverlap(dst, a, lo, len(dst), lo-2, len(dst)) {
+	if !_loopvecOverlap(dst, a, lo, len(dst), lo-2, len(dst)) && lo >= 0 && len(dst) > lo && lo >= 2 && len(dst)-2 <= len(a) {
 		for _i := lo; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i-2:])
 			_v1.Add(_vcInt32s8).StorePart(dst[_i:])
@@ -724,7 +724,7 @@ func Back(dst, a []int32, lo int) {
 }
 
 func Copy(dst, a []int32) {
-	if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		copy(dst, a)
 	} else {
 		for i := range dst {
@@ -737,7 +737,7 @@ type T struct{ A []int32 }
 
 func Field(dst []int32, t *T, n int) {
 	_vcInt32s10 := simd.BroadcastInt32s(9)
-	if n > 0 && t != nil && n <= len(dst) && n <= len(t.A) && !_loopvecOverlap(dst, t.A, 0, n, 0, n) {
+	if t != nil && !_loopvecOverlap(dst, t.A, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(t.A) {
 		_st_A := t.A
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(_st_A[_i:n])
@@ -765,7 +765,7 @@ type Deep struct{ P *T }
 func DeepLater(dst, d2 []int32, d *Deep, n int) {
 	_vcInt32s11_1 := simd.BroadcastInt32s(10)
 	_vcInt32s11_2 := simd.BroadcastInt32s(1)
-	if n > 0 && d != nil && d.P != nil && n <= len(dst) && n <= len(d2) && n <= len(d.P.A) && !_loopvecOverlap(dst, d2, 0, n, 0, n) && !_loopvecOverlap(dst, d.P.A, 0, n, 0, n) && !_loopvecOverlap(d2, d.P.A, 0, n, 0, n) {
+	if d != nil && d.P != nil && !_loopvecOverlap(dst, d2, 0, n, 0, n) && !_loopvecOverlap(dst, d.P.A, 0, n, 0, n) && !_loopvecOverlap(d2, d.P.A, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(d2) && n <= len(d.P.A) {
 		_sd_P_A := d.P.A
 		for _i := 0; _i < n; {
 			_n := _vcInt32s11_1.StorePart(dst[_i:n])
@@ -793,7 +793,7 @@ func Embedded(dst, d2 []int32, e *Embeds) {
 func Two(dst, d2, a, b []int32) {
 	_vcInt32s12_1 := simd.BroadcastInt32s(12)
 	_vcInt32s12_2 := simd.BroadcastInt32s(13)
-	if len(dst) <= len(a) && len(dst) <= len(d2) && len(dst) <= len(b) && !_loopvecOverlap(dst, a, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, b, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(a, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(d2, b, 0, len(dst), 0, len(dst)) {
+	if !_loopvecOverlap(dst, a, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(dst, b, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(a, d2, 0, len(dst), 0, len(dst)) && !_loopvecOverlap(d2, b, 0, len(dst), 0, len(dst)) && len(dst) <= len(a) && len(dst) <= len(d2) && len(dst) <= len(b) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:len(dst)])
 			_v1.Add(_vcInt32s12_1).StorePart(dst[_i:len(dst)])
@@ -813,7 +813,7 @@ func FoldAndStore(dst, a, b []int32, x *int32) {
 	var fold int32
 	defer func() { *x = fold }()
 	_vcInt32s13_1 := simd.BroadcastInt32s(1)
-	if len(dst) <= len(a) && len(dst) <= len(b) && !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) {
+	if !_loopvecOverlap(dst, a) && !_loopvecOverlap(dst, b) && len(dst) <= len(a) && len(dst) <= len(b) {
 		{
 			_i := 0
 			if len(dst) >= 64 {
@@ -850,7 +850,7 @@ func Goto(dst, a []int32, k int32, skip bool) {
 	}
 	{
 		_vcInt32s14 := simd.BroadcastInt32s(k)
-		if len(dst) <= len(a) && !_loopvecOverlap(dst, a) {
+		if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 			for _i := 0; _i < len(dst); {
 				_v1, _n := simd.LoadInt32sPart(a[_i:])
 				_v1.Mul(_vcInt32s14).StorePart(dst[_i:])

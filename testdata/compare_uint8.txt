@@ -117,7 +117,7 @@ func GtSameSV(a uint8, b []uint8) {
 func GteSame(a, b []uint8) {
 	_vcUint8s1_1 := simd.BroadcastUint8s(1)
 	_vcUint8s1_2 := simd.BroadcastUint8s(0)
-	if len(a) <= len(b) && !_loopvecOverlap(a, b) {
+	if !_loopvecOverlap(a, b) && len(a) <= len(b) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadUint8sPart(a[_i:])
 			_v2, _ := simd.LoadUint8sPart(b[_i:])
@@ -137,7 +137,7 @@ func GteSame(a, b []uint8) {
 
 // VecMin keeps the smaller element, with a range value and a temporary.
 func VecMin(dst, a, b []uint8) {
-	if len(a) <= len(b) && len(a) <= len(dst) && !_loopvecOverlap(b, dst, 0, len(a), 0, len(a)) && !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) {
+	if !_loopvecOverlap(b, dst, 0, len(a), 0, len(a)) && !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) && len(a) <= len(b) && len(a) <= len(dst) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadUint8sPart(b[_i:len(a)])
 			_t1 := _v1
@@ -162,7 +162,7 @@ func LowerASCII(dst, x []byte) {
 	_vcUint8s3_1 := simd.BroadcastUint8s('A')
 	_vcUint8s3_2 := simd.BroadcastUint8s('Z')
 	_vcUint8s3_3 := simd.BroadcastUint8s('a' - 'A')
-	if len(x) <= len(dst) && !_loopvecOverlap(dst, x, 0, len(x), 0, len(x)) {
+	if !_loopvecOverlap(dst, x, 0, len(x), 0, len(x)) && len(x) <= len(dst) {
 		for _i := 0; _i < len(x); {
 			_v1, _n := simd.LoadUint8sPart(x[_i:len(x)])
 			_v1.Add(_vcUint8s3_3).IfElse(_vcUint8s3_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s3_2)), _v1).StorePart(dst[_i:len(x)])
@@ -184,7 +184,7 @@ func UpperDigits(dst, digits []byte) {
 	_vcUint8s4_1 := simd.BroadcastUint8s('a')
 	_vcUint8s4_2 := simd.BroadcastUint8s('z')
 	_vcUint8s4_4 := simd.BroadcastUint8s('A')
-	if len(digits) <= len(dst) && !_loopvecOverlap(dst, digits, 0, len(digits), 0, len(digits)) {
+	if !_loopvecOverlap(dst, digits, 0, len(digits), 0, len(digits)) && len(digits) <= len(dst) {
 		for _i := 0; _i < len(digits); {
 			_v1, _n := simd.LoadUint8sPart(digits[_i:len(digits)])
 			_v1.Sub(_vcUint8s4_1).Add(_vcUint8s4_4).IfElse(_vcUint8s4_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s4_2)), _v1).StorePart(dst[_i:len(digits)])

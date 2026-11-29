@@ -39,7 +39,7 @@ import (
 )
 
 func NotInt32s(dst, src []int32) {
-	if len(dst) <= len(src) && !_loopvecOverlap(dst, src) {
+	if !_loopvecOverlap(dst, src) && len(dst) <= len(src) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(src[_i:])
 			_v1.Not().StorePart(dst[_i:])
