@@ -6,6 +6,7 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 
 | Issue | Status | Affects | loopvec's answer |
 |---|---|---|---|
+| [#80146](https://github.com/golang/go/issues/80146) `prove` misses facts that hold on every path into a block | open | the scalar loop that ends a reduction keeps its bounds checks, so short reductions are slower | none; the loop is correct, only slower on short input |
 | [#80657](https://github.com/golang/go/issues/80657) simd in a method: internal compiler error | closed, fixed on tip (CL 839405), still crashes on 1.27.4 | `-methods` | methods are skipped unless `-methods` is passed |
 | [#80835](https://github.com/golang/go/issues/80835) legacy SSE encodings in functions using simd cause AVX-SSE transition penalties | open, fix pending (CLs 825145, 825146, in tip) | speed of any scalar float code that runs after a rewritten loop, in the same function or another | none yet; the portable `simd` package has no `ClearAVXUpperBits` |
 | [#81844](https://github.com/golang/go/issues/81844) blank identifier parameters rejected | fixed on tip (CL 841145) | every rewrite of a function with a `_` parameter | the generated file renames them `_p0`, `_p1`, ... |
@@ -14,6 +15,15 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 | [#81847](https://github.com/golang/go/issues/81847) `GOEXPERIMENT=simd` alone slows async preemption on AVX-512 | closed, fixed on tip (re-landed as 29d9d6662b), still reproduces on 1.27.4 | any benchmark comparing a scalar and a simd build | benchmark with `GODEBUG=asyncpreemptoff=1` on 1.27.4 |
 | [#82001](https://github.com/golang/go/issues/82001) emulated `Load{Float64,Int64,Uint64}sPart` return `len(s)` | open | generated loops under `GODEBUG=simd=0` | none; the loops use the count `Load*Part` returns, as the package documents |
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
+
+## #80146: bounds checks in reduction tails
+
+A reduction ends with `for i := _i; i < len(a); i++`, for the elements left after the vector
+loop. The compiler does not know there that `_i` is not negative, on 1.27.4 and tip, and
+checks every `a[i]`. The issue proposes to rework the `prove` pass and describes the same
+kinds of miss; that this case is one of them is loopvec's reading. Comparing as `uint`
+removes the check and saves about 1 to 5 ns on most sums and dot products of fewer than 64
+elements, but those can still be slower than the scalar loop, so loopvec does not do it.
 
 ## #80657: simd in a method
 
