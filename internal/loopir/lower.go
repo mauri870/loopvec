@@ -969,12 +969,9 @@ func (l *lowerer) ifChain(s *ast.IfStmt) (Store, Reason) {
 	var other Value
 	switch e := s.Else.(type) {
 	case nil:
-		// No else: the element keeps its value. The vector loop stores it back, which
-		// is only unobservable when the condition already reads the element.
-		if !loadKeys(cond)[loadKey{then.Dst.Obj, ""}] {
-			return Store{}, ReasonConditionalStore
-		}
-		other = &Load{Ref: then.Dst}
+		// No else: the element keeps its value, and the vector loop would have to
+		// store it back, a write the scalar loop does not make.
+		return Store{}, ReasonConditionalStore
 	case *ast.BlockStmt:
 		store, reason := l.branch(e)
 		if reason != "" {

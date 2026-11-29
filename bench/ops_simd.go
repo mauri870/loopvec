@@ -814,12 +814,25 @@ func ReadAfterStoreInt32s(a, b, d []int32) {
 	}
 }
 
-func ReLUFloat32s(x []float32) {
+func ReLUFloat32s(dst, x []float32) {
 	_vcAFloat32s37 := simd.BroadcastFloat32s(0)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcAFloat32s37.IfElse(_v1.Less(_vcAFloat32s37), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = 0
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcAFloat32s37.IfElse(_v1.Less(_vcAFloat32s37), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
@@ -846,13 +859,28 @@ func LeakyReLUFloat32s(dst, x []float32, alpha float32) {
 	}
 }
 
-func ReLU6Float32s(x []float32) {
+func ReLU6Float32s(dst, x []float32) {
 	_vcFloat32s39_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s39_3 := simd.BroadcastFloat32s(6)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcFloat32s39_1.IfElse(_v1.Less(_vcFloat32s39_1), _vcFloat32s39_3.IfElse(_v1.Greater(_vcFloat32s39_3), _v1)).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = 0
+			} else if x[i] > 6 {
+				dst[i] = 6
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcFloat32s39_1.IfElse(_v1.Less(_vcFloat32s39_1), _vcFloat32s39_3.IfElse(_v1.Greater(_vcFloat32s39_3), _v1)).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 

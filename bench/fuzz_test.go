@@ -914,13 +914,15 @@ func FuzzActivationFloat32s(f *testing.F) {
 			}
 		}
 
-		check("ReLU", func(dst, _ []float32) {
+		check("ReLU", func(dst, x []float32) {
 			for i := range dst {
-				if dst[i] < 0 {
+				if x[i] < 0 {
 					dst[i] = 0
+				} else {
+					dst[i] = x[i]
 				}
 			}
-		}, func(dst, _ []float32) { ReLUFloat32s(dst) })
+		}, func(dst, x []float32) { ReLUFloat32s(dst, x) })
 		check("LeakyReLU", func(dst, x []float32) {
 			for i := range dst {
 				if x[i] > 0 {
@@ -930,15 +932,17 @@ func FuzzActivationFloat32s(f *testing.F) {
 				}
 			}
 		}, func(dst, x []float32) { LeakyReLUFloat32s(dst, x, alpha) })
-		check("ReLU6", func(dst, _ []float32) {
+		check("ReLU6", func(dst, x []float32) {
 			for i := range dst {
-				if dst[i] < 0 {
+				if x[i] < 0 {
 					dst[i] = 0
-				} else if dst[i] > 6 {
+				} else if x[i] > 6 {
 					dst[i] = 6
+				} else {
+					dst[i] = x[i]
 				}
 			}
-		}, func(dst, _ []float32) { ReLU6Float32s(dst) })
+		}, func(dst, x []float32) { ReLU6Float32s(dst, x) })
 		check("Sign", func(dst, x []float32) {
 			for i := range dst {
 				if x[i] > 0 {

@@ -1,8 +1,10 @@
 # An if is a select only when both sides can be computed for every lane without
-# changing what the scalar loop does: the stored element is read by the condition
-# (or both branches store it), every other slice is read by the first condition, the
-# condition is a comparison of loop values, and each branch is one assignment to the
-# same element. Everything else stays scalar, with the reason.
+# changing what the scalar loop does: every path stores the same element, every
+# other slice is read by the first condition, the condition is a comparison of loop
+# values, and each branch is one assignment. A path that stores nothing would make the
+# vector loop write the unchanged elements back, and the slice may be memory that can
+# only be read, or that another goroutine reads. Everything else stays scalar, with
+# the reason.
 
 cp ops.go ops.go.orig
 loopvec -split .
@@ -26,6 +28,25 @@ func StoreUnderOtherCondition(x, y []float32) {
 	for i := range x {
 		if y[i] > 0 {
 			x[i] = 1
+		}
+	}
+}
+
+// The condition reads the element, which does not make writing it back harmless.
+func StoreUnderOwnCondition(x []float32) {
+	for i := range x {
+		if x[i] < 0 {
+			x[i] = 0
+		}
+	}
+}
+
+func ClampWithoutElse(x []int32, lo, hi int32) {
+	for i := range x {
+		if x[i] < lo {
+			x[i] = lo
+		} else if x[i] > hi {
+			x[i] = hi
 		}
 	}
 }
@@ -147,14 +168,16 @@ func TwoTemps(dst, x []float32) {
 }
 -- stdout.want --
 {"file":"$WORK/ops.go","line":5,"func":"StoreUnderOtherCondition","vectorized":false,"reason":"a store under a condition may write elements the scalar loop leaves alone","stage":"lower"}
-{"file":"$WORK/ops.go","line":14,"func":"BranchReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
-{"file":"$WORK/ops.go","line":24,"func":"ElseIfReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
-{"file":"$WORK/ops.go","line":37,"func":"AndReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
-{"file":"$WORK/ops.go","line":47,"func":"InitStatement","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
-{"file":"$WORK/ops.go","line":55,"func":"NotAComparison","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
-{"file":"$WORK/ops.go","line":65,"func":"TwoStatements","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
-{"file":"$WORK/ops.go","line":74,"func":"DifferentSlices","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
-{"file":"$WORK/ops.go","line":85,"func":"MixedTypes","vectorized":false,"reason":"assignments write slices of different element types","stage":"plan"}
-{"file":"$WORK/ops.go","line":96,"func":"TempFromOutside","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
-{"file":"$WORK/ops.go","line":106,"func":"TempBranchReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
-{"file":"$WORK/ops.go","line":116,"func":"TwoTemps","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":14,"func":"StoreUnderOwnCondition","vectorized":false,"reason":"a store under a condition may write elements the scalar loop leaves alone","stage":"lower"}
+{"file":"$WORK/ops.go","line":22,"func":"ClampWithoutElse","vectorized":false,"reason":"a store under a condition may write elements the scalar loop leaves alone","stage":"lower"}
+{"file":"$WORK/ops.go","line":33,"func":"BranchReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
+{"file":"$WORK/ops.go","line":43,"func":"ElseIfReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
+{"file":"$WORK/ops.go","line":56,"func":"AndReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
+{"file":"$WORK/ops.go","line":66,"func":"InitStatement","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":74,"func":"NotAComparison","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":84,"func":"TwoStatements","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":93,"func":"DifferentSlices","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":104,"func":"MixedTypes","vectorized":false,"reason":"assignments write slices of different element types","stage":"plan"}
+{"file":"$WORK/ops.go","line":115,"func":"TempFromOutside","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
+{"file":"$WORK/ops.go","line":125,"func":"TempBranchReadsOtherSlice","vectorized":false,"reason":"a slice is read only under a condition","stage":"lower"}
+{"file":"$WORK/ops.go","line":135,"func":"TwoTemps","vectorized":false,"reason":"if is not a select between assignments to one element","stage":"lower"}
