@@ -166,6 +166,9 @@ func NewPlan(l *Loop, opts Options) (*Plan, Reason) {
 		}
 		p.Stmts = append(p.Stmts, planned)
 	}
+	if miscompiledLogic(elem, p) {
+		return nil, ReasonTernaryLogic
+	}
 	if len(p.Stmts) == 1 && p.Stmts[0].Dst != nil {
 		_, p.Copy = p.Stmts[0].Root.(*Load)
 	}
@@ -223,6 +226,47 @@ func NewPlan(l *Loop, opts Options) (*Plan, Reason) {
 		}
 	}
 	return p, ""
+}
+
+// miscompiledLogic reports whether the compiler gets the bitwise operations of p wrong.
+// At 512 bits it fuses two of them on a signed element type into one VPTERNLOG, also
+// when a temporary holds the value in between. It then swaps the operands of an AndNot
+// (golang/go#82744), and the instruction does not assemble if it reads memory
+// (golang/go#82745), which the full loads of a reduction can lead to. go1.27.4 has
+// neither fix.
+func miscompiledLogic(elem types.Type, p *Plan) bool {
+	if basic := elem.Underlying().(*types.Basic); basic.Info()&types.IsInteger == 0 || basic.Info()&types.IsUnsigned != 0 {
+		return false
+	}
+	ops, andNots := 0, 0
+	count := func(op Op) {
+		switch op {
+		case OpAndNot:
+			andNots++
+			ops++
+		case OpAnd, OpOr, OpXor, OpNot:
+			ops++
+		}
+	}
+	var walk func(v Value)
+	walk = func(v Value) {
+		switch v := v.(type) {
+		case *Unary:
+			count(v.Op)
+		case *Binary:
+			count(v.Op)
+		}
+		for _, child := range Children(v) {
+			walk(child)
+		}
+	}
+	for _, stmt := range p.Stmts {
+		if stmt.Acc != nil {
+			count(stmt.Op)
+		}
+		walk(stmt.Root)
+	}
+	return ops > 1 && (andNots > 0 || p.Full)
 }
 
 // checkOps returns why simd cannot express an operation in v on the element
