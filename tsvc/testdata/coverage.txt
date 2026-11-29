@@ -50,7 +50,7 @@ s2275	vectorize	no	destination is not a simple, same-index slice element
 s276	vectorize	no	operand is not a same-index slice, range value, or plain scalar
 s1279	vectorize	no	if is not a select between assignments to one element
 s2711	vectorize	no	a store under a condition may write elements the scalar loop leaves alone
-s2712	vectorize	no	a slice is read only under a condition
+s2712	vectorize	no	a store under a condition may write elements the scalar loop leaves alone
 s1281	vectorize	yes
 s291	vectorize	no	operand is not a same-index slice, range value, or plain scalar
 s293	vectorize	no	operand is not a same-index slice, range value, or plain scalar
