@@ -15,6 +15,8 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 | [#81847](https://github.com/golang/go/issues/81847) `GOEXPERIMENT=simd` alone slows async preemption on AVX-512 | closed, fixed on tip (re-landed as 29d9d6662b), still reproduces on 1.27.4 | any benchmark comparing a scalar and a simd build | benchmark with `GODEBUG=asyncpreemptoff=1` on 1.27.4 |
 | [#82001](https://github.com/golang/go/issues/82001) emulated `Load{Float64,Int64,Uint64}sPart` return `len(s)` | open | generated loops under `GODEBUG=simd=0` | none; the loops use the count `Load*Part` returns, as the package documents |
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
+| [#82744](https://github.com/golang/go/issues/82744) `AndNot` fused into `VPTERNLOG` swaps its operands | closed, fixed on tip (CL 862026), wrong on 1.27.4 | results of `&^` together with another bitwise operation on signed integers, at 512 bits | not rewritten (`the compiler miscompiles these bitwise operations ...`) |
+| [#82745](https://github.com/golang/go/issues/82745) `VPTERNLOG` with a memory operand does not assemble | closed, fixed on tip (CL 865181), fails on 1.27.4 | reductions with several bitwise operations on signed integers | not rewritten, same reason |
 
 ## #80146: bounds checks in reduction tails
 
@@ -120,6 +122,17 @@ On amd64 `Float32s.Min` and `Max` are the hardware instruction, which returns th
 operand for a NaN and does not order -0 below +0. Go's `min` and `max` propagate the NaN
 and order the zeros, and arm64 matches Go. loopvec does not rewrite float `min`/`max`
 because the result would depend on the machine.
+
+## #82744 and #82745: fused bitwise operations
+
+At 512 bits the compiler fuses two bitwise operations on a signed element type into one
+`VPTERNLOG`. `(a &^ b) ^ c` then computes `(b &^ a) ^ c`, without a diagnostic, also when a
+temporary holds the first result. If the fused instruction reads its operand from memory, as
+in `x ^= a[i] ^ b[i]` with full loads, it does not assemble and the build fails.
+loopvec does not rewrite a loop over signed integers that has several bitwise operations
+and either an `&^` or a fold among them. Unsigned integers are not fused. See
+`ternary_logic_no_rewrite.txt`; the check can be removed once the minimum toolchain has both
+fixes.
 
 ## Not a bug: the compiler's export data is private
 
