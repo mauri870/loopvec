@@ -512,6 +512,7 @@ func BenchmarkReadAfterStoreInt32s(b *testing.B) {
 func BenchmarkReLUFloat32s(b *testing.B) {
 	for _, n := range benchSizes {
 		b.Run(fmt.Sprintf("%d", n), func(b *testing.B) {
+			dst := make([]float32, n)
 			x := make([]float32, n)
 			for i := range x {
 				x[i] = float32(i%7) - 3
@@ -519,7 +520,7 @@ func BenchmarkReLUFloat32s(b *testing.B) {
 			setBytes(b, n, 4, 2)
 			b.ResetTimer()
 			for b.Loop() {
-				ReLUFloat32s(x)
+				ReLUFloat32s(dst, x)
 			}
 		})
 	}
@@ -545,6 +546,7 @@ func BenchmarkLeakyReLUFloat32s(b *testing.B) {
 func BenchmarkReLU6Float32s(b *testing.B) {
 	for _, n := range benchSizes {
 		b.Run(fmt.Sprintf("%d", n), func(b *testing.B) {
+			dst := make([]float32, n)
 			x := make([]float32, n)
 			for i := range x {
 				x[i] = float32(i%13) - 3
@@ -552,7 +554,7 @@ func BenchmarkReLU6Float32s(b *testing.B) {
 			setBytes(b, n, 4, 2)
 			b.ResetTimer()
 			for b.Loop() {
-				ReLU6Float32s(x)
+				ReLU6Float32s(dst, x)
 			}
 		})
 	}

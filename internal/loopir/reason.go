@@ -57,11 +57,10 @@ const (
 	// not a comparison of loop values (joined by && and ||), an init statement, or
 	// a branch that is not one assignment to an element of the same slice.
 	ReasonUnsupportedIf Reason = "if is not a select between assignments to one element"
-	// ReasonConditionalStore covers an if without an else whose condition does not
-	// read the element it stores. The vector loop would write the unchanged lanes
-	// back, which the scalar loop never touches; when the condition reads the
-	// element anyway the loop already depends on it, so the write-back changes
-	// nothing a correct program can observe.
+	// ReasonConditionalStore covers an if that stores on some paths only. simd has no
+	// masked store, so the vector loop would write the unchanged lanes back. The Go
+	// memory model forbids a compiler to introduce a write, and the write is visible
+	// without a second goroutine too: the memory may be read-only.
 	ReasonConditionalStore Reason = "a store under a condition may write elements the scalar loop leaves alone"
 	// ReasonConditionalLoad covers a slice read only under a condition: the vector
 	// loop reads it for every element, so a short slice would panic where the

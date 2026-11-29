@@ -245,10 +245,12 @@ func ReadAfterStoreInt32s(a, b, d []int32) {
 	}
 }
 
-func ReLUFloat32s(x []float32) {
-	for i := range x {
+func ReLUFloat32s(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -263,12 +265,14 @@ func LeakyReLUFloat32s(dst, x []float32, alpha float32) {
 	}
 }
 
-func ReLU6Float32s(x []float32) {
-	for i := range x {
+func ReLU6Float32s(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
 		} else if x[i] > 6 {
-			x[i] = 6
+			dst[i] = 6
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }

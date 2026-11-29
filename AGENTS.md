@@ -147,9 +147,10 @@ safety argument stays structural:
   since regrouping changes the rounding; float min and max never are. An `if` whose branches each
   store the same element is a `Select` of a `Compare` mask (`ifStore`): both branches
   run for every lane, so a slice read in a branch (or in a nested condition) must also
-  be read by the first condition (`ReasonConditionalLoad`), and an `if` with no `else`
-  needs a condition that reads the stored element (`ReasonConditionalStore`), since
-  simd has no masked store and the vector loop writes the unchanged lanes back. Nested
+  be read by the first condition (`ReasonConditionalLoad`). An `if` that stores on some
+  paths only, such as one with no `else`, is refused (`ReasonConditionalStore`): simd has
+  no masked store, and writing the unchanged lanes back would introduce writes, which
+  the Go memory model forbids and read-only memory faults on. Nested
   loops (2-D access, `aa[i][j]`) are rejected on body shape alone.
 
 There is no shape whitelist: lowering builds a value tree of any depth, and

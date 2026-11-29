@@ -59,29 +59,35 @@ func GteSame(a, b []uint8) {
 }
 
 // VecMin keeps the smaller element, with a range value and a temporary.
-func VecMin(a, b []uint8) {
+func VecMin(dst, a, b []uint8) {
 	for i, v := range a {
 		bv := b[i]
 		if bv < v {
-			a[i] = bv
+			dst[i] = bv
+		} else {
+			dst[i] = v
 		}
 	}
 }
 
-// LowerASCII is net's lowerASCIIBytes.
-func LowerASCII(x []byte) {
+// LowerASCII is net's lowerASCIIBytes into another slice.
+func LowerASCII(dst, x []byte) {
 	for i, b := range x {
 		if 'A' <= b && b <= 'Z' {
-			x[i] += 'a' - 'A'
+			dst[i] = b + ('a' - 'A')
+		} else {
+			dst[i] = b
 		}
 	}
 }
 
-// UpperDigits is math/big's hex digit upper-casing.
-func UpperDigits(digits []byte) {
+// UpperDigits is math/big's hex digit upper-casing into another slice.
+func UpperDigits(dst, digits []byte) {
 	for i, d := range digits {
 		if 'a' <= d && d <= 'z' {
-			digits[i] = 'A' + (d - 'a')
+			dst[i] = 'A' + (d - 'a')
+		} else {
+			dst[i] = d
 		}
 	}
 }
@@ -111,7 +117,14 @@ func GtSameSV(a uint8, b []uint8) {
 func GteSame(a, b []uint8) {
 	_vcUint8s1_1 := simd.BroadcastUint8s(1)
 	_vcUint8s1_2 := simd.BroadcastUint8s(0)
-	if _loopvecOverlap(a, b) {
+	if len(a) <= len(b) && !_loopvecOverlap(a, b) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadUint8sPart(a[_i:])
+			_v2, _ := simd.LoadUint8sPart(b[_i:])
+			_vcUint8s1_1.IfElse(_v1.GreaterEqual(_v2), _vcUint8s1_2).StorePart(a[_i:])
+			_i += _n
+		}
+	} else {
 		for i := range a {
 			if a[i] >= b[i] {
 				a[i] = 1
@@ -119,63 +132,72 @@ func GteSame(a, b []uint8) {
 				a[i] = 0
 			}
 		}
-	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadUint8sPart(a[_i:])
-				_v2, _ := simd.LoadUint8sPart(b[_i:])
-				_vcUint8s1_1.IfElse(_v1.GreaterEqual(_v2), _vcUint8s1_2).StorePart(a[_i:])
-				_i += _n
-			}
-		}
 	}
 }
 
 // VecMin keeps the smaller element, with a range value and a temporary.
-func VecMin(a, b []uint8) {
-	if _loopvecOverlap(b, a) {
+func VecMin(dst, a, b []uint8) {
+	if len(a) <= len(b) && len(a) <= len(dst) && !_loopvecOverlap(b, dst, 0, len(a), 0, len(a)) && !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadUint8sPart(b[_i:len(a)])
+			_t1 := _v1
+			_v2, _ := simd.LoadUint8sPart(a[_i:len(a)])
+			_t1.IfElse(_t1.Less(_v2), _v2).StorePart(dst[_i:len(a)])
+			_i += _n
+		}
+	} else {
 		for i, v := range a {
 			bv := b[i]
 			if bv < v {
-				a[i] = bv
-			}
-		}
-	} else {
-		if len(a) > 0 {
-			_ = b[len(a)-1]
-			for _i := 0; _i < len(a); {
-				_v1, _n := simd.LoadUint8sPart(b[_i:])
-				_t1 := _v1
-				_v2, _ := simd.LoadUint8sPart(a[_i:])
-				_t1.IfElse(_t1.Less(_v2), _v2).StorePart(a[_i:])
-				_i += _n
+				dst[i] = bv
+			} else {
+				dst[i] = v
 			}
 		}
 	}
 }
 
-// LowerASCII is net's lowerASCIIBytes.
-func LowerASCII(x []byte) {
+// LowerASCII is net's lowerASCIIBytes into another slice.
+func LowerASCII(dst, x []byte) {
 	_vcUint8s3_1 := simd.BroadcastUint8s('A')
 	_vcUint8s3_2 := simd.BroadcastUint8s('Z')
 	_vcUint8s3_3 := simd.BroadcastUint8s('a' - 'A')
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadUint8sPart(x[_i:])
-		_v1.Add(_vcUint8s3_3).IfElse(_vcUint8s3_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s3_2)), _v1).StorePart(x[_i:])
-		_i += _n
+	if len(x) <= len(dst) && !_loopvecOverlap(dst, x, 0, len(x), 0, len(x)) {
+		for _i := 0; _i < len(x); {
+			_v1, _n := simd.LoadUint8sPart(x[_i:len(x)])
+			_v1.Add(_vcUint8s3_3).IfElse(_vcUint8s3_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s3_2)), _v1).StorePart(dst[_i:len(x)])
+			_i += _n
+		}
+	} else {
+		for i, b := range x {
+			if 'A' <= b && b <= 'Z' {
+				dst[i] = b + ('a' - 'A')
+			} else {
+				dst[i] = b
+			}
+		}
 	}
 }
 
-// UpperDigits is math/big's hex digit upper-casing.
-func UpperDigits(digits []byte) {
+// UpperDigits is math/big's hex digit upper-casing into another slice.
+func UpperDigits(dst, digits []byte) {
 	_vcUint8s4_1 := simd.BroadcastUint8s('a')
 	_vcUint8s4_2 := simd.BroadcastUint8s('z')
 	_vcUint8s4_4 := simd.BroadcastUint8s('A')
-	for _i := 0; _i < len(digits); {
-		_v1, _n := simd.LoadUint8sPart(digits[_i:])
-		_v1.Sub(_vcUint8s4_1).Add(_vcUint8s4_4).IfElse(_vcUint8s4_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s4_2)), _v1).StorePart(digits[_i:])
-		_i += _n
+	if len(digits) <= len(dst) && !_loopvecOverlap(dst, digits, 0, len(digits), 0, len(digits)) {
+		for _i := 0; _i < len(digits); {
+			_v1, _n := simd.LoadUint8sPart(digits[_i:len(digits)])
+			_v1.Sub(_vcUint8s4_1).Add(_vcUint8s4_4).IfElse(_vcUint8s4_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s4_2)), _v1).StorePart(dst[_i:len(digits)])
+			_i += _n
+		}
+	} else {
+		for i, d := range digits {
+			if 'a' <= d && d <= 'z' {
+				dst[i] = 'A' + (d - 'a')
+			} else {
+				dst[i] = d
+			}
+		}
 	}
 }
 
@@ -222,29 +244,35 @@ func GteSame(a, b []uint8) {
 }
 
 // VecMin keeps the smaller element, with a range value and a temporary.
-func VecMin(a, b []uint8) {
+func VecMin(dst, a, b []uint8) {
 	for i, v := range a {
 		bv := b[i]
 		if bv < v {
-			a[i] = bv
+			dst[i] = bv
+		} else {
+			dst[i] = v
 		}
 	}
 }
 
-// LowerASCII is net's lowerASCIIBytes.
-func LowerASCII(x []byte) {
+// LowerASCII is net's lowerASCIIBytes into another slice.
+func LowerASCII(dst, x []byte) {
 	for i, b := range x {
 		if 'A' <= b && b <= 'Z' {
-			x[i] += 'a' - 'A'
+			dst[i] = b + ('a' - 'A')
+		} else {
+			dst[i] = b
 		}
 	}
 }
 
-// UpperDigits is math/big's hex digit upper-casing.
-func UpperDigits(digits []byte) {
+// UpperDigits is math/big's hex digit upper-casing into another slice.
+func UpperDigits(dst, digits []byte) {
 	for i, d := range digits {
 		if 'a' <= d && d <= 'z' {
-			digits[i] = 'A' + (d - 'a')
+			dst[i] = 'A' + (d - 'a')
+		} else {
+			dst[i] = d
 		}
 	}
 }
@@ -270,14 +298,17 @@ func main() {
 	test.GteSame(a, other)
 	fmt.Println("gte", a)
 	a = append([]uint8(nil), in...)
-	test.VecMin(a, other)
-	fmt.Println("min", a)
+	dst := make([]uint8, len(a))
+	test.VecMin(dst, a, other)
+	fmt.Println("min", dst)
 	s := []byte("Hello, WORLD! [Zz] `Aa` 0x7F\x80\xc1\xda\xff")
-	test.LowerASCII(s)
-	fmt.Printf("lower %q\n", s)
+	low := make([]byte, len(s))
+	test.LowerASCII(low, s)
+	fmt.Printf("lower %q\n", low)
 	d := []byte("0123456789abcdefxyz{|}`ABC\x80\xe1\xfa")
-	test.UpperDigits(d)
-	fmt.Printf("upper %q\n", d)
+	up := make([]byte, len(d))
+	test.UpperDigits(up, d)
+	fmt.Printf("upper %q\n", up)
 }
 -- testmain/output --
 gt 0 [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]

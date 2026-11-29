@@ -33,10 +33,12 @@ go 1.27.4
 -- ops.go --
 package test
 
-func ReLU(x []float32) {
-	for i := range x {
+func ReLU(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -51,30 +53,36 @@ func LeakyReLU(dst, x []float32, alpha float32) {
 	}
 }
 
-func LeakyReLUInPlace(x []float64, alpha float64) {
-	for i := range x {
+func LeakyReLU64(dst, x []float64, alpha float64) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] *= alpha
+			dst[i] = x[i] * alpha
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func ReLU6(x []float32) {
-	for i := range x {
+func ReLU6(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
 		} else if x[i] > 6 {
-			x[i] = 6
+			dst[i] = 6
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func HardTanh(x []float32, lo, hi float32) {
-	for i := range x {
+func HardTanh(dst, x []float32, lo, hi float32) {
+	for i := range dst {
 		if x[i] < lo {
-			x[i] = lo
+			dst[i] = lo
 		} else if x[i] > hi {
-			x[i] = hi
+			dst[i] = hi
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -101,44 +109,55 @@ func Step(dst, x []float32, threshold float32) {
 	}
 }
 
-func Abs(x []float64) {
-	for i := range x {
+func Abs(dst, x []float64) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = -x[i]
+			dst[i] = -x[i]
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
+// Every path stores, so a loop over one slice qualifies too.
 func ClampInt(x []int32, lo, hi int32) {
-	for i := range x {
-		if x[i] < lo {
+	for i, v := range x {
+		if v < lo {
 			x[i] = lo
-		} else if x[i] > hi {
+		} else if v > hi {
 			x[i] = hi
+		} else {
+			x[i] = v
 		}
 	}
 }
 
-func Deadband(x []float32, lo, hi float32) {
-	for i := range x {
+func Deadband(dst, x []float32, lo, hi float32) {
+	for i := range dst {
 		if x[i] > lo && x[i] < hi {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func Replace(x []int32, bad, good int32) {
-	for i := range x {
+func Replace(dst, x []int32, bad, good int32) {
+	for i := range dst {
 		if x[i] == bad {
-			x[i] = good
+			dst[i] = good
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func NaNToZero(x []float32) {
-	for i := range x {
+func NaNToZero(dst, x []float32) {
+	for i := range dst {
 		if x[i] != x[i] {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -152,12 +171,25 @@ import (
 	"unsafe"
 )
 
-func ReLU(x []float32) {
+func ReLU(dst, x []float32) {
 	_vcAFloat32s0 := simd.BroadcastFloat32s(0)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcAFloat32s0.IfElse(_v1.Less(_vcAFloat32s0), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = 0
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcAFloat32s0.IfElse(_v1.Less(_vcAFloat32s0), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
@@ -184,33 +216,76 @@ func LeakyReLU(dst, x []float32, alpha float32) {
 	}
 }
 
-func LeakyReLUInPlace(x []float64, alpha float64) {
+func LeakyReLU64(dst, x []float64, alpha float64) {
 	_vcAFloat64s2 := simd.BroadcastFloat64s(0)
 	_vcBFloat64s2 := simd.BroadcastFloat64s(alpha)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat64sPart(x[_i:])
-		_v1.Mul(_vcBFloat64s2).IfElse(_v1.Less(_vcAFloat64s2), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = x[i] * alpha
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat64sPart(x[_i:])
+				_v1.Mul(_vcBFloat64s2).IfElse(_v1.Less(_vcAFloat64s2), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
-func ReLU6(x []float32) {
+func ReLU6(dst, x []float32) {
 	_vcFloat32s3_1 := simd.BroadcastFloat32s(0)
 	_vcFloat32s3_3 := simd.BroadcastFloat32s(6)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcFloat32s3_1.IfElse(_v1.Less(_vcFloat32s3_1), _vcFloat32s3_3.IfElse(_v1.Greater(_vcFloat32s3_3), _v1)).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = 0
+			} else if x[i] > 6 {
+				dst[i] = 6
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcFloat32s3_1.IfElse(_v1.Less(_vcFloat32s3_1), _vcFloat32s3_3.IfElse(_v1.Greater(_vcFloat32s3_3), _v1)).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
-func HardTanh(x []float32, lo, hi float32) {
+func HardTanh(dst, x []float32, lo, hi float32) {
 	_vcFloat32s4_1 := simd.BroadcastFloat32s(lo)
 	_vcFloat32s4_3 := simd.BroadcastFloat32s(hi)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcFloat32s4_1.IfElse(_v1.Less(_vcFloat32s4_1), _vcFloat32s4_3.IfElse(_v1.Greater(_vcFloat32s4_3), _v1)).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < lo {
+				dst[i] = lo
+			} else if x[i] > hi {
+				dst[i] = hi
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcFloat32s4_1.IfElse(_v1.Less(_vcFloat32s4_1), _vcFloat32s4_3.IfElse(_v1.Greater(_vcFloat32s4_3), _v1)).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
@@ -264,15 +339,29 @@ func Step(dst, x []float32, threshold float32) {
 	}
 }
 
-func Abs(x []float64) {
+func Abs(dst, x []float64) {
 	_vcAFloat64s7 := simd.BroadcastFloat64s(0)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat64sPart(x[_i:])
-		_v1.Neg().IfElse(_v1.Less(_vcAFloat64s7), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] < 0 {
+				dst[i] = -x[i]
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat64sPart(x[_i:])
+				_v1.Neg().IfElse(_v1.Less(_vcAFloat64s7), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
+// Every path stores, so a loop over one slice qualifies too.
 func ClampInt(x []int32, lo, hi int32) {
 	_vcInt32s8_1 := simd.BroadcastInt32s(lo)
 	_vcInt32s8_3 := simd.BroadcastInt32s(hi)
@@ -283,33 +372,72 @@ func ClampInt(x []int32, lo, hi int32) {
 	}
 }
 
-func Deadband(x []float32, lo, hi float32) {
+func Deadband(dst, x []float32, lo, hi float32) {
 	_vcFloat32s9_1 := simd.BroadcastFloat32s(lo)
 	_vcFloat32s9_2 := simd.BroadcastFloat32s(hi)
 	_vcFloat32s9_3 := simd.BroadcastFloat32s(0)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcFloat32s9_3.IfElse(_v1.Greater(_vcFloat32s9_1).And(_v1.Less(_vcFloat32s9_2)), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] > lo && x[i] < hi {
+				dst[i] = 0
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcFloat32s9_3.IfElse(_v1.Greater(_vcFloat32s9_1).And(_v1.Less(_vcFloat32s9_2)), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
-func Replace(x []int32, bad, good int32) {
+func Replace(dst, x []int32, bad, good int32) {
 	_vcAInt32s10 := simd.BroadcastInt32s(bad)
 	_vcBInt32s10 := simd.BroadcastInt32s(good)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadInt32sPart(x[_i:])
-		_vcBInt32s10.IfElse(_v1.Equal(_vcAInt32s10), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] == bad {
+				dst[i] = good
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadInt32sPart(x[_i:])
+				_vcBInt32s10.IfElse(_v1.Equal(_vcAInt32s10), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
-func NaNToZero(x []float32) {
+func NaNToZero(dst, x []float32) {
 	_vcBFloat32s11 := simd.BroadcastFloat32s(0)
-	for _i := 0; _i < len(x); {
-		_v1, _n := simd.LoadFloat32sPart(x[_i:])
-		_vcBFloat32s11.IfElse(_v1.NotEqual(_v1), _v1).StorePart(x[_i:])
-		_i += _n
+	if _loopvecOverlap(dst, x) {
+		for i := range dst {
+			if x[i] != x[i] {
+				dst[i] = 0
+			} else {
+				dst[i] = x[i]
+			}
+		}
+	} else {
+		if len(dst) > 0 {
+			_ = x[len(dst)-1]
+			for _i := 0; _i < len(dst); {
+				_v1, _n := simd.LoadFloat32sPart(x[_i:])
+				_vcBFloat32s11.IfElse(_v1.NotEqual(_v1), _v1).StorePart(dst[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
@@ -333,10 +461,12 @@ func _loopvecOverlap[T any](a, b []T, window ...int) bool {
 
 package test
 
-func ReLU(x []float32) {
-	for i := range x {
+func ReLU(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -351,30 +481,36 @@ func LeakyReLU(dst, x []float32, alpha float32) {
 	}
 }
 
-func LeakyReLUInPlace(x []float64, alpha float64) {
-	for i := range x {
+func LeakyReLU64(dst, x []float64, alpha float64) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] *= alpha
+			dst[i] = x[i] * alpha
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func ReLU6(x []float32) {
-	for i := range x {
+func ReLU6(dst, x []float32) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = 0
+			dst[i] = 0
 		} else if x[i] > 6 {
-			x[i] = 6
+			dst[i] = 6
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func HardTanh(x []float32, lo, hi float32) {
-	for i := range x {
+func HardTanh(dst, x []float32, lo, hi float32) {
+	for i := range dst {
 		if x[i] < lo {
-			x[i] = lo
+			dst[i] = lo
 		} else if x[i] > hi {
-			x[i] = hi
+			dst[i] = hi
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -401,44 +537,55 @@ func Step(dst, x []float32, threshold float32) {
 	}
 }
 
-func Abs(x []float64) {
-	for i := range x {
+func Abs(dst, x []float64) {
+	for i := range dst {
 		if x[i] < 0 {
-			x[i] = -x[i]
+			dst[i] = -x[i]
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
+// Every path stores, so a loop over one slice qualifies too.
 func ClampInt(x []int32, lo, hi int32) {
-	for i := range x {
-		if x[i] < lo {
+	for i, v := range x {
+		if v < lo {
 			x[i] = lo
-		} else if x[i] > hi {
+		} else if v > hi {
 			x[i] = hi
+		} else {
+			x[i] = v
 		}
 	}
 }
 
-func Deadband(x []float32, lo, hi float32) {
-	for i := range x {
+func Deadband(dst, x []float32, lo, hi float32) {
+	for i := range dst {
 		if x[i] > lo && x[i] < hi {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func Replace(x []int32, bad, good int32) {
-	for i := range x {
+func Replace(dst, x []int32, bad, good int32) {
+	for i := range dst {
 		if x[i] == bad {
-			x[i] = good
+			dst[i] = good
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
 
-func NaNToZero(x []float32) {
-	for i := range x {
+func NaNToZero(dst, x []float32) {
+	for i := range dst {
 		if x[i] != x[i] {
-			x[i] = 0
+			dst[i] = 0
+		} else {
+			dst[i] = x[i]
 		}
 	}
 }
@@ -511,57 +658,51 @@ func sum(s []int32) (t int64) {
 
 func main() {
 	for _, n := range sizes {
-		x := floats32(n)
-		test.ReLU(x)
-		fmt.Println(n, "ReLU", bits32(x))
+		dst, x := make([]float32, n), floats32(n)
+		test.ReLU(dst, x)
+		fmt.Println(n, "ReLU", bits32(dst))
 
-		dst := make([]float32, n)
-		test.LeakyReLU(dst, floats32(n), 0.125)
+		test.LeakyReLU(dst, x, 0.125)
 		fmt.Println(n, "LeakyReLU", bits32(dst))
 
-		f := floats64(n)
-		test.LeakyReLUInPlace(f, 0.01)
-		fmt.Println(n, "LeakyReLUInPlace", bits64(f))
+		f, y := make([]float64, n), floats64(n)
+		test.LeakyReLU64(f, y, 0.01)
+		fmt.Println(n, "LeakyReLU64", bits64(f))
 
-		x = floats32(n)
-		test.ReLU6(x)
-		fmt.Println(n, "ReLU6", bits32(x))
+		test.ReLU6(dst, x)
+		fmt.Println(n, "ReLU6", bits32(dst))
 
-		x = floats32(n)
-		test.HardTanh(x, -1.5, 2.5)
-		fmt.Println(n, "HardTanh", bits32(x))
+		test.HardTanh(dst, x, -1.5, 2.5)
+		fmt.Println(n, "HardTanh", bits32(dst))
 
-		test.Sign(dst, floats32(n))
+		test.Sign(dst, x)
 		fmt.Println(n, "Sign", bits32(dst))
 
-		test.Step(dst, floats32(n), 1)
+		test.Step(dst, x, 1)
 		fmt.Println(n, "Step", bits32(dst))
 
-		f = floats64(n)
-		test.Abs(f)
+		test.Abs(f, y)
 		fmt.Println(n, "Abs", bits64(f))
 
 		i := ints(n)
 		test.ClampInt(i, -4, 5)
 		fmt.Println(n, "ClampInt", sum(i))
 
-		x = floats32(n)
-		test.Deadband(x, -2, 2)
-		fmt.Println(n, "Deadband", bits32(x))
+		test.Deadband(dst, x, -2, 2)
+		fmt.Println(n, "Deadband", bits32(dst))
 
-		i = ints(n)
-		test.Replace(i, 3, 99)
-		fmt.Println(n, "Replace", sum(i))
+		k := make([]int32, n)
+		test.Replace(k, ints(n), 3, 99)
+		fmt.Println(n, "Replace", sum(k))
 
-		x = floats32(n)
-		test.NaNToZero(x)
-		fmt.Println(n, "NaNToZero", bits32(x))
+		test.NaNToZero(dst, x)
+		fmt.Println(n, "NaNToZero", bits32(dst))
 	}
 }
 -- testmain/output --
 0 ReLU 0
 0 LeakyReLU 0
-0 LeakyReLUInPlace 0
+0 LeakyReLU64 0
 0 ReLU6 0
 0 HardTanh 0
 0 Sign 0
@@ -573,7 +714,7 @@ func main() {
 0 NaNToZero 0
 1 ReLU 2139095040
 1 LeakyReLU 2139095040
-1 LeakyReLUInPlace 9218868437227405312
+1 LeakyReLU64 9218868437227405312
 1 ReLU6 1086324736
 1 HardTanh 1075838976
 1 Sign 1065353216
@@ -585,7 +726,7 @@ func main() {
 1 NaNToZero 2139095040
 2 ReLU 1087373312
 2 LeakyReLU 9223373902603878400
-2 LeakyReLUInPlace 2659375579962277888
+2 LeakyReLU64 2659375579962277888
 2 ReLU6 1086324736
 2 HardTanh 13835059455766560768
 2 Sign 9223373435504164864
@@ -597,7 +738,7 @@ func main() {
 2 NaNToZero 9223373902603878400
 3 ReLU 0
 3 LeakyReLU 9223373419842633728
-3 LeakyReLUInPlace 18082492584004104872
+3 LeakyReLU64 18082492584004104872
 3 ReLU6 0
 3 HardTanh 1393934991360
 3 Sign 9223373434438811648
@@ -609,7 +750,7 @@ func main() {
 3 NaNToZero 1393934991360
 5 ReLU 16233125181494657024
 5 LeakyReLU 1244589873406410752
-5 LeakyReLUInPlace 9927267290635675092
+5 LeakyReLU64 9927267290635675092
 5 ReLU6 89418984755036160
 5 HardTanh 13671231458100903936
 5 Sign 4446996303632662528
@@ -621,7 +762,7 @@ func main() {
 5 NaNToZero 2145684661889662976
 8 ReLU 9544004775964573696
 8 LeakyReLU 2007624179020464128
-8 LeakyReLUInPlace 9401087978229030172
+8 LeakyReLU64 9401087978229030172
 8 ReLU6 9042587352010063872
 8 HardTanh 9963803161539903488
 8 Sign 17872232619022745600
@@ -633,7 +774,7 @@ func main() {
 8 NaNToZero 3105958077002678272
 9 ReLU 15800510837334999040
 9 LeakyReLU 6118114674070257664
-9 LeakyReLUInPlace 10165928559854914292
+9 LeakyReLU64 10165928559854914292
 9 ReLU6 504894954833707008
 9 HardTanh 12548078186826563584
 9 Sign 13131730993062871040
@@ -645,7 +786,7 @@ func main() {
 9 NaNToZero 6118114674070257664
 16 ReLU 3962692171768791040
 16 LeakyReLU 16423675241307308032
-16 LeakyReLUInPlace 7952498722124483804
+16 LeakyReLU64 7952498722124483804
 16 ReLU6 828083059768164352
 16 HardTanh 3489649884011692032
 16 Sign 15053437848361369600
@@ -657,7 +798,7 @@ func main() {
 16 NaNToZero 16423675241307308032
 17 ReLU 0
 17 LeakyReLU 14368200081843159040
-17 LeakyReLUInPlace 80564195576662852
+17 LeakyReLU64 80564195576662852
 17 ReLU6 0
 17 HardTanh 15163342607641214976
 17 Sign 3130560733767532544
@@ -669,7 +810,7 @@ func main() {
 17 NaNToZero 15163342607641214976
 33 ReLU 14779982038903554048
 33 LeakyReLU 4511068993947172864
-33 LeakyReLUInPlace 14975154265851219500
+33 LeakyReLU64 14975154265851219500
 33 ReLU6 1580852497772183552
 33 HardTanh 1493831306151198720
 33 Sign 10203383498371235840
@@ -681,7 +822,7 @@ func main() {
 33 NaNToZero 5983408655062532096
 64 ReLU 1024628963969859584
 64 LeakyReLU 14735613337614155776
-64 LeakyReLUInPlace 1568232451986696140
+64 LeakyReLU64 1568232451986696140
 64 ReLU6 17484121318113673216
 64 HardTanh 12230604993807253504
 64 Sign 6378247186215337984
@@ -693,7 +834,7 @@ func main() {
 64 NaNToZero 6958071630606106624
 65 ReLU 13606966393761169408
 65 LeakyReLU 16997935607144513536
-65 LeakyReLUInPlace 1936055615359245732
+65 LeakyReLU64 1936055615359245732
 65 ReLU6 9306800252818292736
 65 HardTanh 14317097462116909056
 65 Sign 281809114420477952
@@ -705,7 +846,7 @@ func main() {
 65 NaNToZero 16997935607144513536
 100 ReLU 1820913219198255104
 100 LeakyReLU 6880045606906101760
-100 LeakyReLUInPlace 8280098072883107620
+100 LeakyReLU64 8280098072883107620
 100 ReLU6 1819157275881766912
 100 HardTanh 11735303837269884928
 100 Sign 17885775070270324736
@@ -717,7 +858,7 @@ func main() {
 100 NaNToZero 6880045606906101760
 131 ReLU 3096662748471754752
 131 LeakyReLU 12943247367634157568
-131 LeakyReLUInPlace 13702678675536060816
+131 LeakyReLU64 13702678675536060816
 131 ReLU6 11591387724929564672
 131 HardTanh 10503524902674366464
 131 Sign 8860345493805334528
