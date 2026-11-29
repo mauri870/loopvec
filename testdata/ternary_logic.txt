@@ -1,6 +1,7 @@
 # Bitwise operations that the compiler does not get wrong when it fuses them (see
 # ternary_logic_no_rewrite.txt): any on unsigned integers, a single one, and several
-# without AndNot outside a reduction. The results are compared at every vector width.
+# without AndNot outside a reduction. The results are compared at every vector width
+# the architecture has (arm64 has 128 bits only).
 
 # The scalar program is the reference behavior.
 exec go run ./testmain
@@ -17,9 +18,9 @@ cmp ops.go ops.go.guarded
 env GOEXPERIMENT=simd
 exec go run ./testmain
 cmp stdout testmain/output
-env GODEBUG=simd=256
-exec go run ./testmain
-cmp stdout testmain/output
+[GOARCH:amd64] env GODEBUG=simd=256
+[GOARCH:amd64] exec go run ./testmain
+[GOARCH:amd64] cmp stdout testmain/output
 env GODEBUG=simd=128
 exec go run ./testmain
 cmp stdout testmain/output
