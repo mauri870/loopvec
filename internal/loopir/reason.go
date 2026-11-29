@@ -132,8 +132,9 @@ const (
 )
 
 // Stage names the part of loopvec that produced r: "analysis" for a loop
-// skipped before it is examined, "plan" for an operation simd cannot express,
-// and "lower" for everything about the loop's own shape.
+// skipped before it is examined or refused for the names around it, "plan" for an
+// operation simd cannot express, and "lower" for everything about the loop's own
+// shape.
 func (r Reason) Stage() string {
 	switch r {
 	case ReasonMethodSkipped, ReasonReservedName, ReasonShadowedName:

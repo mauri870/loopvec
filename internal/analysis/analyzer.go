@@ -82,7 +82,9 @@ func analyzeLoop(stmt ast.Stmt, info *types.Info, file *types.Scope, results map
 	if file != nil {
 		scope = file.Innermost(stmt.Pos())
 	}
-	if loopir.ShadowsEmittedName(scope, stmt.Pos()) || loopir.HeaderShadowsName(stmt) {
+	// Only the scalar loop that finishes a reduction declares the loop's variables
+	// again; the code for any other loop does not.
+	if loopir.ShadowsEmittedName(scope, stmt.Pos()) || p.Full && loopir.HeaderShadowsName(stmt) {
 		return nil, loopir.ReasonShadowedName
 	}
 	return p, reason
