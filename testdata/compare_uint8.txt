@@ -117,14 +117,7 @@ func GtSameSV(a uint8, b []uint8) {
 func GteSame(a, b []uint8) {
 	_vcUint8s1_1 := simd.BroadcastUint8s(1)
 	_vcUint8s1_2 := simd.BroadcastUint8s(0)
-	if len(a) <= len(b) && !_loopvecOverlap(a, b) {
-		for _i := 0; _i < len(a); {
-			_v1, _n := simd.LoadUint8sPart(a[_i:])
-			_v2, _ := simd.LoadUint8sPart(b[_i:])
-			_vcUint8s1_1.IfElse(_v1.GreaterEqual(_v2), _vcUint8s1_2).StorePart(a[_i:])
-			_i += _n
-		}
-	} else {
+	if _loopvecOverlap(a, b) {
 		for i := range a {
 			if a[i] >= b[i] {
 				a[i] = 1
@@ -132,26 +125,41 @@ func GteSame(a, b []uint8) {
 				a[i] = 0
 			}
 		}
+	} else {
+		if len(a) > 0 {
+			_ = b[len(a)-1]
+			for _i := 0; _i < len(a); {
+				_v1, _n := simd.LoadUint8sPart(a[_i:])
+				_v2, _ := simd.LoadUint8sPart(b[_i:])
+				_vcUint8s1_1.IfElse(_v1.GreaterEqual(_v2), _vcUint8s1_2).StorePart(a[_i:])
+				_i += _n
+			}
+		}
 	}
 }
 
 // VecMin keeps the smaller element, with a range value and a temporary.
 func VecMin(dst, a, b []uint8) {
-	if len(a) <= len(b) && len(a) <= len(dst) && !_loopvecOverlap(b, dst, 0, len(a), 0, len(a)) && !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) {
-		for _i := 0; _i < len(a); {
-			_v1, _n := simd.LoadUint8sPart(b[_i:len(a)])
-			_t1 := _v1
-			_v2, _ := simd.LoadUint8sPart(a[_i:len(a)])
-			_t1.IfElse(_t1.Less(_v2), _v2).StorePart(dst[_i:len(a)])
-			_i += _n
-		}
-	} else {
+	if _loopvecOverlap(b, dst, 0, len(a), 0, len(a)) || _loopvecOverlap(dst, a, 0, len(a), 0, len(a)) {
 		for i, v := range a {
 			bv := b[i]
 			if bv < v {
 				dst[i] = bv
 			} else {
 				dst[i] = v
+			}
+		}
+	} else {
+		if len(a) > 0 {
+			_ = b[len(a)-1]
+			_ = dst[len(a)-1]
+			_ = a[len(a)-1]
+			for _i := 0; _i < len(a); {
+				_v1, _n := simd.LoadUint8sPart(b[_i:len(a)])
+				_t1 := _v1
+				_v2, _ := simd.LoadUint8sPart(a[_i:len(a)])
+				_t1.IfElse(_t1.Less(_v2), _v2).StorePart(dst[_i:len(a)])
+				_i += _n
 			}
 		}
 	}
@@ -162,18 +170,22 @@ func LowerASCII(dst, x []byte) {
 	_vcUint8s3_1 := simd.BroadcastUint8s('A')
 	_vcUint8s3_2 := simd.BroadcastUint8s('Z')
 	_vcUint8s3_3 := simd.BroadcastUint8s('a' - 'A')
-	if len(x) <= len(dst) && !_loopvecOverlap(dst, x, 0, len(x), 0, len(x)) {
-		for _i := 0; _i < len(x); {
-			_v1, _n := simd.LoadUint8sPart(x[_i:len(x)])
-			_v1.Add(_vcUint8s3_3).IfElse(_vcUint8s3_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s3_2)), _v1).StorePart(dst[_i:len(x)])
-			_i += _n
-		}
-	} else {
+	if _loopvecOverlap(dst, x, 0, len(x), 0, len(x)) {
 		for i, b := range x {
 			if 'A' <= b && b <= 'Z' {
 				dst[i] = b + ('a' - 'A')
 			} else {
 				dst[i] = b
+			}
+		}
+	} else {
+		if len(x) > 0 {
+			_ = dst[len(x)-1]
+			_ = x[len(x)-1]
+			for _i := 0; _i < len(x); {
+				_v1, _n := simd.LoadUint8sPart(x[_i:len(x)])
+				_v1.Add(_vcUint8s3_3).IfElse(_vcUint8s3_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s3_2)), _v1).StorePart(dst[_i:len(x)])
+				_i += _n
 			}
 		}
 	}
@@ -184,18 +196,22 @@ func UpperDigits(dst, digits []byte) {
 	_vcUint8s4_1 := simd.BroadcastUint8s('a')
 	_vcUint8s4_2 := simd.BroadcastUint8s('z')
 	_vcUint8s4_4 := simd.BroadcastUint8s('A')
-	if len(digits) <= len(dst) && !_loopvecOverlap(dst, digits, 0, len(digits), 0, len(digits)) {
-		for _i := 0; _i < len(digits); {
-			_v1, _n := simd.LoadUint8sPart(digits[_i:len(digits)])
-			_v1.Sub(_vcUint8s4_1).Add(_vcUint8s4_4).IfElse(_vcUint8s4_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s4_2)), _v1).StorePart(dst[_i:len(digits)])
-			_i += _n
-		}
-	} else {
+	if _loopvecOverlap(dst, digits, 0, len(digits), 0, len(digits)) {
 		for i, d := range digits {
 			if 'a' <= d && d <= 'z' {
 				dst[i] = 'A' + (d - 'a')
 			} else {
 				dst[i] = d
+			}
+		}
+	} else {
+		if len(digits) > 0 {
+			_ = dst[len(digits)-1]
+			_ = digits[len(digits)-1]
+			for _i := 0; _i < len(digits); {
+				_v1, _n := simd.LoadUint8sPart(digits[_i:len(digits)])
+				_v1.Sub(_vcUint8s4_1).Add(_vcUint8s4_4).IfElse(_vcUint8s4_1.LessEqual(_v1).And(_v1.LessEqual(_vcUint8s4_2)), _v1).StorePart(dst[_i:len(digits)])
+				_i += _n
 			}
 		}
 	}
