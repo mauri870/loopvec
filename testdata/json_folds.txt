@@ -1,0 +1,116 @@
+# -json lists every loop that is rewritten, also one whose body has no indexed
+# expression: a fold of a range value, of a temporary, or of a scalar. A loop that
+# only simd or the floating-point rules stop is listed with the reason; one that
+# lowering rejects and that has no indexed expression is not a candidate.
+
+loopvec -json .
+cmpenv stdout stdout.want
+
+# The rewriter agrees on the number of loops.
+loopvec -d .
+stderr -count=1 'rewrote 3 loop\(s\)'
+
+# With -fp-reassoc the float folds are rewritten and listed as such.
+loopvec -fp-reassoc -json .
+cmpenv stdout stdout_reassoc.want
+loopvec -fp-reassoc -d .
+stderr -count=1 'rewrote 5 loop\(s\)'
+
+-- go.mod --
+module example.com/test
+
+go 1.27.4
+-- ops.go --
+package test
+
+func RangeSum(a []int32) int32 {
+	var sum int32
+	for _, v := range a {
+		sum += v
+	}
+	return sum
+}
+
+func TempSum(a, b []int32) int32 {
+	var sum int32
+	for i, v := range a {
+		d := v - b[i]
+		sum += d * d
+	}
+	return sum
+}
+
+func ScalarFold(n int, x uint32) uint32 {
+	p := uint32(1)
+	for i := 0; i < n; i++ {
+		p *= x
+	}
+	return p
+}
+
+func FloatRangeSum(a []float32) float32 {
+	var sum float32
+	for _, v := range a {
+		sum += v
+	}
+	return sum
+}
+
+func FloatTempSum(a []float64, mean float64) float64 {
+	var sum float64
+	for _, v := range a {
+		d := v - mean
+		sum += d * d
+	}
+	return sum
+}
+
+func FloatRangeMax(a []float32) float32 {
+	m := a[0]
+	for _, v := range a {
+		m = max(m, v)
+	}
+	return m
+}
+
+type T struct{}
+
+func (T) RangeSum(a []int32) int32 {
+	var sum int32
+	for _, v := range a {
+		sum += v
+	}
+	return sum
+}
+
+func Strings(a []string) string {
+	var s string
+	for _, v := range a {
+		s += v
+	}
+	return s
+}
+
+func Filter(a []int32) []int32 {
+	var out []int32
+	for _, v := range a {
+		out = append(out, v)
+	}
+	return out
+}
+-- stdout.want --
+{"file":"$WORK/ops.go","line":5,"func":"RangeSum","vectorized":true}
+{"file":"$WORK/ops.go","line":13,"func":"TempSum","vectorized":true}
+{"file":"$WORK/ops.go","line":22,"func":"ScalarFold","vectorized":true}
+{"file":"$WORK/ops.go","line":30,"func":"FloatRangeSum","vectorized":false,"reason":"float reduction would combine the elements in a different order (-fp-reassoc allows it)","stage":"plan"}
+{"file":"$WORK/ops.go","line":38,"func":"FloatTempSum","vectorized":false,"reason":"float reduction would combine the elements in a different order (-fp-reassoc allows it)","stage":"plan"}
+{"file":"$WORK/ops.go","line":47,"func":"FloatRangeMax","vectorized":false,"reason":"float min and max differ from Go's on some architectures (NaN and signed zero)","stage":"plan"}
+{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":false,"reason":"loops inside methods are skipped without -methods","stage":"analysis"}
+-- stdout_reassoc.want --
+{"file":"$WORK/ops.go","line":5,"func":"RangeSum","vectorized":true}
+{"file":"$WORK/ops.go","line":13,"func":"TempSum","vectorized":true}
+{"file":"$WORK/ops.go","line":22,"func":"ScalarFold","vectorized":true}
+{"file":"$WORK/ops.go","line":30,"func":"FloatRangeSum","vectorized":true}
+{"file":"$WORK/ops.go","line":38,"func":"FloatTempSum","vectorized":true}
+{"file":"$WORK/ops.go","line":47,"func":"FloatRangeMax","vectorized":false,"reason":"float min and max differ from Go's on some architectures (NaN and signed zero)","stage":"plan"}
+{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":false,"reason":"loops inside methods are skipped without -methods","stage":"analysis"}
