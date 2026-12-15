@@ -134,6 +134,13 @@ and either an `&^` or a fold among them. Unsigned integers are not fused. See
 `ternary_logic_no_rewrite.txt`; the check can be removed once the minimum toolchain has both
 fixes.
 
+## Not a bug: vet and the language version of `simd`
+
+On tip, `go vet` (which `go test` runs) reports `simd.LoadFloat32sPart requires go1.28 or
+later (file is go1.27)` for a rewritten file in a module whose go directive is older than
+1.28. `go build` accepts the same code. Raise the directive, or pass `-vet=off` to `go test`.
+`readme_workflow.txt` does the latter on tip. 1.27.4 does not have the check.
+
 ## Not a bug: the compiler's export data is private
 
 On a toolchain that has [#79427](https://github.com/golang/go/issues/79427) ("decouple
