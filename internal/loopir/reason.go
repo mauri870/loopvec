@@ -129,6 +129,10 @@ const (
 	// the function, so two clones in one package are declared twice (init@simd0
 	// redeclared in this block).
 	ReasonInitSkipped Reason = "functions named init or _ can be declared more than once, which the simd clones' names cannot"
+	// ReasonVariadicSkipped covers a loop in a function with a variadic parameter.
+	// Before golang/go#81880 was fixed, the compiler's dispatcher passed the slice
+	// to the clone as one argument and the build failed.
+	ReasonVariadicSkipped Reason = "loops in functions with a variadic parameter fail to build on some toolchains"
 	// ReasonZeroFillSkipped covers dst[i] = 0: the compiler already turns
 	// this into memclr, which beats a vector loop, so it's left alone on
 	// purpose rather than for lack of support.
@@ -144,7 +148,7 @@ const (
 // shape.
 func (r Reason) Stage() string {
 	switch r {
-	case ReasonMethodSkipped, ReasonInitSkipped, ReasonReservedName, ReasonShadowedName:
+	case ReasonMethodSkipped, ReasonInitSkipped, ReasonVariadicSkipped, ReasonReservedName, ReasonShadowedName:
 		return "analysis"
 	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop, ReasonTernaryLogic:
 		return "plan"

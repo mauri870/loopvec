@@ -4,6 +4,7 @@ package analysis
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 
 	"github.com/mauri870/loopvec/internal/loopir"
 )
@@ -29,7 +30,8 @@ func (o Options) Plan() loopir.Options {
 // of the compiler-generated package initializer, where the simd operations are
 // not resolved and the program fails to link.
 //
-// Loops in a function named init or _ are skipped too (see skipReason).
+// Loops in a function named init or _, and in a function with a variadic
+// parameter, are skipped too (see skipReason).
 //
 // When allowMethods is false, loops inside methods (functions with a receiver)
 // are skipped because GOEXPERIMENT=simd has a compiler bug with method bodies
@@ -64,6 +66,11 @@ func skipReason(fn *ast.FuncDecl, opts Options) loopir.Reason {
 		return loopir.ReasonMethodSkipped
 	case fn.Recv == nil && (fn.Name.Name == "init" || fn.Name.Name == "_"):
 		return loopir.ReasonInitSkipped
+	case fn.Type.Params != nil && slices.ContainsFunc(fn.Type.Params.List, func(f *ast.Field) bool {
+		_, ok := f.Type.(*ast.Ellipsis)
+		return ok
+	}):
+		return loopir.ReasonVariadicSkipped
 	}
 	return ""
 }

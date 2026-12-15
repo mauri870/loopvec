@@ -17,6 +17,7 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
 | [#82744](https://github.com/golang/go/issues/82744) `AndNot` fused into `VPTERNLOG` swaps its operands | closed, fixed on tip (CL 862026), wrong on 1.27.4 | results of `&^` together with another bitwise operation on signed integers, at 512 bits | not rewritten (`the compiler miscompiles these bitwise operations ...`) |
 | [#82745](https://github.com/golang/go/issues/82745) `VPTERNLOG` with a memory operand does not assemble | closed, fixed on tip (CL 865181), fails on 1.27.4 | reductions with several bitwise operations on signed integers | not rewritten, same reason |
+| [#81880](https://github.com/golang/go/issues/81880) the dispatcher drops `...` when it forwards a variadic parameter | closed, fixed on tip, fails on 1.27.4 | loops in functions with a variadic parameter | not rewritten, see `variadic_no_rewrite.txt` |
 | not filed: two functions named `init` or `_` each with a rewritten loop declare `init@simd0` twice | open on 1.27.4 and tip | loops in `init` and `_` | not rewritten, see `init_no_rewrite.txt` |
 
 ## #80146: bounds checks in reduction tails
@@ -160,6 +161,14 @@ switch in the go command meant for its own tests. If a toolchain drops it, the l
 fails and the package is compiled as it was, so a build never fails because of it.
 Turning the `golistexportnewformat` experiment off does not work instead: it changes the
 object header and the compiler rejects the archives.
+
+## #81880: variadic parameters
+
+The simd clone of a function takes the variadic parameter as a slice, and the dispatcher
+the compiler writes forwarded it without the `...`: `cannot use opts (variable of type
+[]string) as string value in argument to Scale@simd0`. loopvec does not rewrite loops in
+a function with a variadic parameter. The fix is on tip; once the minimum toolchain has
+it, remove the rule (`skipReason`) and `variadic_no_rewrite.txt`.
 
 ## init and _: clones declared twice
 

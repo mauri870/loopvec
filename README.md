@@ -495,7 +495,8 @@ $ loopvec -json ./mypkg/
 
 Loops with an `if` in the body or several statements are listed too. `stage` is
 `lower` (the shape of the loop), `plan` (no simd method for that type), or
-`analysis` (a method, skipped without `-methods`; a function named `init` or `_`).
+`analysis` (a method, skipped without `-methods`; a function named `init` or `_`, or
+with a variadic parameter).
 
 ### As a `go tool` (Go 1.24+)
 
