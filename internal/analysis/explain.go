@@ -32,7 +32,7 @@ func AnalyzeExplain(fset *token.FileSet, file *ast.File, info *types.Info, opts 
 		if !ok || fn.Body == nil {
 			continue
 		}
-		isMethod := fn.Recv != nil
+		skip := skipReason(fn, opts)
 		results := loopir.NamedResults(fn, info)
 		reserved := loopir.UsesReservedNames(fn)
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -53,8 +53,8 @@ func AnalyzeExplain(fset *token.FileSet, file *ast.File, info *types.Info, opts 
 			pos := fset.Position(n.Pos())
 			c := Candidate{File: pos.Filename, Line: pos.Line, Func: fn.Name.Name}
 
-			if isMethod && !opts.AllowMethods {
-				c.Reason = loopir.ReasonMethodSkipped
+			if skip != "" {
+				c.Reason = skip
 				out = append(out, c)
 				return true
 			}

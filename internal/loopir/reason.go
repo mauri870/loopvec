@@ -124,6 +124,11 @@ const (
 	// ReasonMethodSkipped covers a loop inside a method, skipped unless
 	// -methods is passed (see analysis.Analyze's doc comment).
 	ReasonMethodSkipped Reason = "loops inside methods are skipped without -methods"
+	// ReasonInitSkipped covers a loop in a function named init or _. A package may
+	// declare several of them, and the compiler names the simd clone of each after
+	// the function, so two clones in one package are declared twice (init@simd0
+	// redeclared in this block).
+	ReasonInitSkipped Reason = "functions named init or _ can be declared more than once, which the simd clones' names cannot"
 	// ReasonZeroFillSkipped covers dst[i] = 0: the compiler already turns
 	// this into memclr, which beats a vector loop, so it's left alone on
 	// purpose rather than for lack of support.
@@ -139,7 +144,7 @@ const (
 // shape.
 func (r Reason) Stage() string {
 	switch r {
-	case ReasonMethodSkipped, ReasonReservedName, ReasonShadowedName:
+	case ReasonMethodSkipped, ReasonInitSkipped, ReasonReservedName, ReasonShadowedName:
 		return "analysis"
 	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop, ReasonTernaryLogic:
 		return "plan"

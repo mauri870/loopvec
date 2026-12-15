@@ -3,7 +3,7 @@
 # "cannot use _ as value or type". Only the functions loopvec rewrites are
 # renamed: Offset reads the package-level _p0, which a parameter of that name
 # would hide, and so do Local, which also has a variable named simd, and the
-# first blank function.
+# blank function, whose loop is not rewritten at all (see init_no_rewrite.txt).
 
 cp ops.go ops.go.orig
 loopvec -split .
@@ -67,15 +67,13 @@ func FillBlankParams(_p0 int, _p1 byte, dst []float32) {
 	}
 }
 
-func _(_p2 int, dst []float32) {
-	_vcFloat32s1 := simd.BroadcastFloat32s(2)
-	for _i := 0; _i < len(dst); {
-		_n := _vcFloat32s1.StorePart(dst[_i:])
-		_i += _n
+func _(_ int, dst []float32) {
+	for i := range dst {
+		dst[i] = 2
 	}
 }
 -- stderr.want --
-loopvec: rewrote 2 loop(s) in $WORK/ops.go
+loopvec: rewrote 1 loop(s) in $WORK/ops.go
 -- ops.go.guarded --
 //go:build !goexperiment.simd
 
