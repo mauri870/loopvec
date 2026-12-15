@@ -1,5 +1,6 @@
 # The README workflow: preview, apply with -split, then verify with and
-# without GOEXPERIMENT=simd.
+# without GOEXPERIMENT=simd. On tip, go test's vet step refuses simd calls in a
+# module whose go directive is older than 1.28, so the simd runs turn it off there.
 
 # 1. Preview changes
 loopvec -d ./mypkg/...
@@ -17,9 +18,11 @@ exists mypkg/ops_simd.go
 exec go test ./mypkg/...
 stdout -count=1 '^ok  	example\.com/test/mypkg	'
 env GOEXPERIMENT=simd
-exec go test ./mypkg/...
+[!tip] exec go test ./mypkg/...
+[tip] exec go test -vet=off ./mypkg/...
 stdout -count=1 '^ok  	example\.com/test/mypkg	'
-exec go test -run=^$ -bench=. -benchtime=1x ./mypkg/
+[!tip] exec go test -run=^$ -bench=. -benchtime=1x ./mypkg/
+[tip] exec go test -vet=off -run=^$ -bench=. -benchtime=1x ./mypkg/
 stdout -count=1 '^BenchmarkAddFloat32s'
 
 -- go.mod --
