@@ -29,6 +29,8 @@ func (o Options) Plan() loopir.Options {
 // of the compiler-generated package initializer, where the simd operations are
 // not resolved and the program fails to link.
 //
+// Loops in a function named init or _ are skipped too (see skipReason).
+//
 // When allowMethods is false, loops inside methods (functions with a receiver)
 // are skipped because GOEXPERIMENT=simd has a compiler bug with method bodies
 // in simd-tagged files (https://github.com/golang/go/issues/80657).
@@ -38,7 +40,7 @@ func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 	var plans []*loopir.Plan
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Body == nil || (fn.Recv != nil && !opts.AllowMethods) {
+		if !ok || fn.Body == nil || skipReason(fn, opts) != "" {
 			continue
 		}
 		results := loopir.NamedResults(fn, info)
@@ -53,6 +55,17 @@ func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 		})
 	}
 	return plans
+}
+
+// skipReason returns why no loop in fn is considered, or "" when they are.
+func skipReason(fn *ast.FuncDecl, opts Options) loopir.Reason {
+	switch {
+	case fn.Recv != nil && !opts.AllowMethods:
+		return loopir.ReasonMethodSkipped
+	case fn.Recv == nil && (fn.Name.Name == "init" || fn.Name.Name == "_"):
+		return loopir.ReasonInitSkipped
+	}
+	return ""
 }
 
 // analyzeLoop lowers stmt, which must be a for or range statement, and plans

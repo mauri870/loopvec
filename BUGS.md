@@ -17,6 +17,7 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
 | [#82744](https://github.com/golang/go/issues/82744) `AndNot` fused into `VPTERNLOG` swaps its operands | closed, fixed on tip (CL 862026), wrong on 1.27.4 | results of `&^` together with another bitwise operation on signed integers, at 512 bits | not rewritten (`the compiler miscompiles these bitwise operations ...`) |
 | [#82745](https://github.com/golang/go/issues/82745) `VPTERNLOG` with a memory operand does not assemble | closed, fixed on tip (CL 865181), fails on 1.27.4 | reductions with several bitwise operations on signed integers | not rewritten, same reason |
+| not filed: two functions named `init` or `_` each with a rewritten loop declare `init@simd0` twice | open on 1.27.4 and tip | loops in `init` and `_` | not rewritten, see `init_no_rewrite.txt` |
 
 ## #80146: bounds checks in reduction tails
 
@@ -153,3 +154,9 @@ fails and the package is compiled as it was, so a build never fails because of i
 Turning the `golistexportnewformat` experiment off does not work instead: it changes the
 object header and the compiler rejects the archives.
 
+## init and _: clones declared twice
+
+The clone of a function is named after it, with `@simd0` added. A package can have any
+number of functions named `init` or `_`, so two rewritten loops in them give
+`init@simd0 redeclared in this block`. It happens on 1.27.4 and on tip. loopvec does not
+rewrite loops in these functions. A loop in `init` runs once, so little is lost.

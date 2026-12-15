@@ -1,0 +1,48 @@
+# A package may declare any number of functions named init, or _, and the compiler
+# names the simd clone of each after the function, so two rewritten loops made
+# init@simd0 declared twice and the build failed (loopvec#36). Loops in them are
+# left alone.
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+! stderr .
+! exists ops_simd.go
+cmp ops.go ops.go.orig
+
+# The original builds with the simd experiment on.
+env GOEXPERIMENT=simd
+exec go build .
+
+-- go.mod --
+module example.com/test
+
+go 1.27.4
+-- ops.go --
+package test
+
+var a, b, c = make([]int32, 64), make([]int32, 64), make([]int32, 64)
+
+func init() {
+	for i := range a {
+		a[i] = b[i] + c[i]
+	}
+}
+
+func init() {
+	for i := range b {
+		b[i] = a[i] - c[i]
+	}
+}
+
+func _() {
+	for i := range c {
+		c[i] = a[i] * b[i]
+	}
+}
+
+func _() {
+	for i := range c {
+		c[i] = a[i] + b[i]
+	}
+}
