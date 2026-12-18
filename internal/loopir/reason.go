@@ -125,9 +125,9 @@ const (
 	// -methods is passed (see analysis.Analyze's doc comment).
 	ReasonMethodSkipped Reason = "loops inside methods are skipped without -methods"
 	// ReasonInitSkipped covers a loop in a function named init or _. A package may
-	// declare several of them, and the compiler names the simd clone of each after
-	// the function, so two clones in one package are declared twice (init@simd0
-	// redeclared in this block).
+	// declare several of them, and the compiler named the simd clone of each after
+	// the function, so two clones in one package were declared twice (init@simd0
+	// redeclared in this block). golang/go#84077, fixed on tip after go1.28rc1.
 	ReasonInitSkipped Reason = "functions named init or _ can be declared more than once, which the simd clones' names cannot"
 	// ReasonVariadicSkipped covers a loop in a function with a variadic parameter.
 	// Before golang/go#81880 was fixed, the compiler's dispatcher passed the slice

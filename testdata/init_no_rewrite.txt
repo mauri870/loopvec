@@ -1,7 +1,8 @@
-# A package may declare any number of functions named init, or _, and the compiler
-# names the simd clone of each after the function, so two rewritten loops made
-# init@simd0 declared twice and the build failed (loopvec#36). Loops in them are
-# left alone.
+# A package may declare any number of functions named init, or _, and on go1.27.4
+# the compiler names the simd clone of each after the function, so two rewritten
+# loops made init@simd0 declared twice and the build failed (loopvec#36,
+# golang/go#84077, fixed on tip after go1.28rc1). Loops in them are left alone. Remove the rule,
+# and this script, once the minimum toolchain has the fix.
 
 cp ops.go ops.go.orig
 loopvec -split .
