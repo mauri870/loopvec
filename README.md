@@ -97,7 +97,7 @@ place, so it's never fused — it just doesn't get vectorized.
 Synthetic benchmarks from [bench/](bench/) on an AMD Ryzen 9 9950X3D (AVX-512) show **~4.5x faster**
 on geomean, ranging from 2.2x to 40x at 4K and 1M elements. At 64 elements the range is 0.8x to 11x:
 `MinUint16s` and the float32 sum and dot product are slower than the scalar loop. Both builds run on
-one core with go1.27.4 and `GODEBUG=asyncpreemptoff=1` ([golang/go#81847](BUGS.md)).
+one core with go1.27.4 and `GODEBUG=asyncpreemptoff=1` ([golang/go#81847](https://github.com/golang/go/issues/81847), fixed in go1.28).
 
 <details>
 <summary>bench.txt</summary>
@@ -381,7 +381,7 @@ faster.
 Activation functions written as plain `if`/`else` loops (ReLU, leaky ReLU, ReLU6, sign;
 `float32`, 4K to 1M elements) run 5 to 11x faster.
 
-Running `loopvec -methods` on [gorgonia/tensor](https://github.com/gorgonia/tensor)
+Running `loopvec` on [gorgonia/tensor](https://github.com/gorgonia/tensor)
 detects 414 vectorizable loops. The result is **~2.4x faster**
 on an AMD Ryzen 9 9950X3D (AVX-512), geomean over all rows. The rewritten kernels are
 2.5 to 14x faster at 4K and 1M elements and 0.9 to 6.2x at 64.
@@ -462,7 +462,7 @@ geomean                1.693µ        696.2n        -58.88%
 ```
 </details>
 
-Running `loopvec -methods -split` on [gonum](https://github.com/gonum/gonum)
+Running `loopvec -split` on [gonum](https://github.com/gonum/gonum)
 rewrites 159 loops, or 220 with `-fp-reassoc`.
 
 ## Installation
@@ -495,8 +495,7 @@ $ loopvec -json ./mypkg/
 
 Loops with an `if` in the body or several statements are listed too. `stage` is
 `lower` (the shape of the loop), `plan` (no simd method for that type), or
-`analysis` (a method, skipped without `-methods`; a function named `init` or `_`, or
-with a variadic parameter).
+`analysis` (a function named `init`, or a name the rewritten code relies on).
 
 ### As a `go tool` (Go 1.24+)
 

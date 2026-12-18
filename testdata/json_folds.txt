@@ -8,13 +8,13 @@ cmpenv stdout stdout.want
 
 # The rewriter agrees on the number of loops.
 loopvec -d .
-stderr -count=1 'rewrote 3 loop\(s\)'
+stderr -count=1 'rewrote 4 loop\(s\)'
 
 # With -fp-reassoc the float folds are rewritten and listed as such.
 loopvec -fp-reassoc -json .
 cmpenv stdout stdout_reassoc.want
 loopvec -fp-reassoc -d .
-stderr -count=1 'rewrote 5 loop\(s\)'
+stderr -count=1 'rewrote 6 loop\(s\)'
 
 -- go.mod --
 module example.com/test
@@ -105,7 +105,7 @@ func Filter(a []int32) []int32 {
 {"file":"$WORK/ops.go","line":30,"func":"FloatRangeSum","vectorized":false,"reason":"float reduction would combine the elements in a different order (-fp-reassoc allows it)","stage":"plan"}
 {"file":"$WORK/ops.go","line":38,"func":"FloatTempSum","vectorized":false,"reason":"float reduction would combine the elements in a different order (-fp-reassoc allows it)","stage":"plan"}
 {"file":"$WORK/ops.go","line":47,"func":"FloatRangeMax","vectorized":false,"reason":"float min and max differ from Go's on some architectures (NaN and signed zero)","stage":"plan"}
-{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":false,"reason":"loops inside methods are skipped without -methods","stage":"analysis"}
+{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":true}
 -- stdout_reassoc.want --
 {"file":"$WORK/ops.go","line":5,"func":"RangeSum","vectorized":true}
 {"file":"$WORK/ops.go","line":13,"func":"TempSum","vectorized":true}
@@ -113,4 +113,4 @@ func Filter(a []int32) []int32 {
 {"file":"$WORK/ops.go","line":30,"func":"FloatRangeSum","vectorized":true}
 {"file":"$WORK/ops.go","line":38,"func":"FloatTempSum","vectorized":true}
 {"file":"$WORK/ops.go","line":47,"func":"FloatRangeMax","vectorized":false,"reason":"float min and max differ from Go's on some architectures (NaN and signed zero)","stage":"plan"}
-{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":false,"reason":"loops inside methods are skipped without -methods","stage":"analysis"}
+{"file":"$WORK/ops.go","line":57,"func":"RangeSum","vectorized":true}

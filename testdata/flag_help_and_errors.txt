@@ -5,8 +5,6 @@ loopvec -h
 ! stdout .
 stderr -count=1 '^Usage of \S+:$'
 stderr -count=1 '^  -d	display unified diff instead of rewritten source$'
-stderr -count=1 '^  -methods$'
-stderr -count=1 '^    	rewrite loops inside methods$'
 stderr -count=1 '^  -split$'
 stderr -count=1 '^    	write simd variant to file_simd.go and add //go:build !goexperiment.simd to original$'
 stderr -count=1 '^  -w	write result to source files in place$'

@@ -8,18 +8,11 @@ against.
 | Issue | Status | Affects | loopvec's answer |
 |---|---|---|---|
 | [#80146](https://github.com/golang/go/issues/80146) `prove` misses facts that hold on every path into a block | open | the scalar loop that ends a reduction keeps its bounds checks, so short reductions are slower | none; the loop is correct, only slower on short input |
-| [#80657](https://github.com/golang/go/issues/80657) simd in a method: internal compiler error | closed, fixed in rc1 (CL 839405) | `-methods` | methods are still skipped unless `-methods` is passed |
 | [#80835](https://github.com/golang/go/issues/80835) legacy SSE encodings in functions using simd cause AVX-SSE transition penalties | open, fix pending (CLs 825145, 825146, in tip) | speed of any scalar float code that runs after a rewritten loop, in the same function or another | none yet; the portable `simd` package has no `ClearAVXUpperBits` |
-| [#81844](https://github.com/golang/go/issues/81844) blank identifier parameters rejected | fixed in rc1 (CL 841145) | every rewrite of a function with a `_` parameter | the generated file still renames them `_p0`, `_p1`, ...; can be removed |
 | [#81845](https://github.com/golang/go/issues/81845) calls left unresolved when inlined into a package initializer | closed as a duplicate of [#80689](https://github.com/golang/go/issues/80689), which is fixed in rc1 | loops in package-level `var x = func() {...}()` | not rewritten (the generated initializer fails to link), see `package_initializer_no_rewrite.txt` and `toolexec_package_initializer.txt` |
 | [#81846](https://github.com/golang/go/issues/81846) `Float32s.Neg` rebuilds its sign constant every iteration | open | speed of negation loops | none; the loop is correct, only slower than it should be |
-| [#81847](https://github.com/golang/go/issues/81847) `GOEXPERIMENT=simd` alone slows async preemption on AVX-512 | closed, fixed in rc1 (29d9d6662b) | any benchmark comparing a scalar and a simd build | none needed |
-| [#82001](https://github.com/golang/go/issues/82001) emulated `Load{Float64,Int64,Uint64}sPart` return `len(s)` | open, but the repro is correct on rc1 | generated loops under `GODEBUG=simd=0` | none; the loops use the count `Load*Part` returns, as the package documents |
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
-| [#82744](https://github.com/golang/go/issues/82744) `AndNot` fused into `VPTERNLOG` swaps its operands | closed, fixed in rc1 (CL 862026) | results of `&^` together with another bitwise operation on signed integers, at 512 bits | still not rewritten; the check can be removed |
-| [#82745](https://github.com/golang/go/issues/82745) `VPTERNLOG` with a memory operand does not assemble | closed, fixed in rc1 (CL 865181) | reductions with several bitwise operations on signed integers | still not rewritten, same reason |
-| [#81880](https://github.com/golang/go/issues/81880) the dispatcher drops `...` when it forwards a variadic parameter | closed, fixed in rc1 | loops in functions with a variadic parameter | still not rewritten, see `variadic_no_rewrite.txt`; can be removed |
-| [#84077](https://github.com/golang/go/issues/84077) two `init` functions that use simd declare `init@simd0` twice | closed, fixed on tip (CL 874281), fails on rc1 | loops in `init` and `_` | not rewritten, see `init_no_rewrite.txt` |
+| [#84077](https://github.com/golang/go/issues/84077) two `init` functions that use simd declare `init@simd0` twice | closed, fixed on tip (CL 874281), fails on rc1 | loops in `init` | not rewritten, see `init_no_rewrite.txt` |
 
 ## #80146: bounds checks in reduction tails
 
@@ -29,14 +22,6 @@ checks every `a[i]`. The issue proposes to rework the `prove` pass and describes
 kinds of miss; that this case is one of them is loopvec's reading. Comparing as `uint`
 removes the check and saves about 1 to 5 ns on most sums and dot products of fewer than 64
 elements, but those can still be slower than the scalar loop, so loopvec does not do it.
-
-## #80657: simd in a method
-
-A function with a receiver that contains simd code failed to compile with
-`internal compiler error: missing Types entry`. loopvec does not rewrite loops in methods
-by default; `-methods` turns it on. rc1 has the fix, [CL 839405](https://go.dev/cl/839405),
-reported by someone else, so the default can change. `flag_methods_split.txt` builds the
-output.
 
 ## #80835: legacy SSE after vector code
 
@@ -56,7 +41,8 @@ vector loop itself was 7.6x faster than the scalar one, so a function that is mo
 vector loop still wins and one that is mostly scalar float code around it can lose. Only
 `simd/archsimd` (amd64) has `ClearAVXUpperBits`, not the portable `simd`, so loopvec has no
 portable way to clear the state. When comparing a function before and after a rewrite,
-benchmark the whole function, not the loop. This is separate from #81847: it reproduces with
+benchmark the whole function, not the loop. This is separate from
+[#81847](https://github.com/golang/go/issues/81847), fixed in go1.28: it reproduces with
 async preemption off. It is unchanged on tip `2f2558f561` (2026-11-26): the scalar `Scan`
 after a 64-element vector fill still takes 1.46 us against 0.55 us alone at `GOAMD64=v1`
 (1.42 against 0.53 at `v3`), and 0.55 us with `ClearAVXUpperBits()` after the fill.
@@ -75,12 +61,6 @@ legacy SSE loses about 15 points of peak until the clear is added. The same thre
 call, so inserting it unconditionally is not free. loopvec does not emit it yet; it is
 amd64-only and would need an arch-tagged helper.
 
-## #81844: blank identifier parameters
-
-`func f(_ int, v []float32)` with simd code in the body was rejected by the compiler with
-`cannot use _ as value or type`. loopvec renames blank parameters in the generated simd
-file. rc1 has [CL 841145](https://go.dev/cl/841145), so the renaming can be removed.
-
 ## #81845 and #80689: simd in a package initializer
 
 A simd call that the compiler inlines into a package-level variable initializer leaves the
@@ -95,41 +75,12 @@ The sign-bit mask for `Float32s.Neg` is materialized inside the loop on every it
 instead of once before it. Negation loops are correct but slower than a hoisted constant
 would make them.
 
-## #81847: the preemption tax
-
-On go1.27, `GOEXPERIMENT=simd` changed `runtime.asyncPreempt` to save the whole vector
-register file on AVX-512 machines, even in a binary with no simd code, so loops loopvec did
-not rewrite became several times slower and much noisier.
-
-Since `29d9d6662b` (CL 866025, re-landed after a first version was reverted), which rc1
-has, only the vector registers in use are saved. On tip `2f2558f561` (2026-11-26) a scalar
-`Scan` loop in a binary built with `GOEXPERIMENT=simd` takes 531 to 540 ns, against 530 to
-554 ns with `GODEBUG=asyncpreemptoff=1`; before the fix it took 1.3 to 1.4 us.
-
-## #82001: emulated partial loads
-
-With `GODEBUG=simd=0` the emulated `Load{Float64,Int64,Uint64}sPart` return `len(s)`
-instead of the number of elements loaded. loopvec's loops advance by that count (the loop
-shape the `simd` package documents), so in that mode a copy of ten `float64`s produces
-`[1 2 0 0 0 0 0 0 0 0]` instead of the input. The hardware-backed mode gives the right
-answer. The issue is still open, but the same program prints the whole input on rc1.
-
 ## #82002: float `Min` and `Max`
 
 On amd64 `Float32s.Min` and `Max` are the hardware instruction, which returns the second
 operand for a NaN and does not order -0 below +0. Go's `min` and `max` propagate the NaN
 and order the zeros, and arm64 matches Go. loopvec does not rewrite float `min`/`max`
 because the result would depend on the machine.
-
-## #82744 and #82745: fused bitwise operations
-
-At 512 bits the compiler fuses two bitwise operations on a signed element type into one
-`VPTERNLOG`. `(a &^ b) ^ c` then computes `(b &^ a) ^ c`, without a diagnostic, also when a
-temporary holds the first result. If the fused instruction reads its operand from memory, as
-in `x ^= a[i] ^ b[i]` with full loads, it does not assemble and the build fails.
-loopvec does not rewrite a loop over signed integers that has several bitwise operations
-and either an `&^` or a fold among them. Unsigned integers are not fused. See
-`ternary_logic_no_rewrite.txt`; rc1 has both fixes, so the check can be removed.
 
 ## Not a bug: vet and the language version of `simd`
 
@@ -156,20 +107,11 @@ fails and the package is compiled as it was, so a build never fails because of i
 Turning the `golistexportnewformat` experiment off does not work instead: it changes the
 object header and the compiler rejects the archives.
 
-## #81880: variadic parameters
-
-The simd clone of a function takes the variadic parameter as a slice, and the dispatcher
-the compiler writes forwarded it without the `...`: `cannot use opts (variable of type
-[]string) as string value in argument to Scale@simd0`. loopvec does not rewrite loops in
-a function with a variadic parameter. rc1 has the fix, so the rule (`skipReason`) and
-`variadic_no_rewrite.txt` can be removed.
-
-## #84077: clones of init and _ declared twice
+## #84077: clones of init declared twice
 
 The clone of a function is named after it, with `@simd0` added. A package can have any
 number of functions named `init` or `_`, so two rewritten loops in them gave
 `init@simd0 redeclared in this block`. Tip is fixed for both, `init` by CL 874281, which
-is not in rc1. On rc1 `init` still fails and `_` does not, but loopvec
-rewrites loops in neither. A loop in
-`init` runs once, so little is lost. Once the minimum toolchain has the fix, remove the
+is not in rc1. On rc1 `init` still fails and `_` does not, so loopvec does
+not rewrite loops in `init`. A loop there runs once, so little is lost. Once the minimum toolchain has the fix, remove the
 rule (`skipReason`) and `init_no_rewrite.txt`.

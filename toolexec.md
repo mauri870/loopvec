@@ -45,7 +45,7 @@ Packages are left alone when:
   fail to link. Set `LOOPVEC_TOOLEXEC_NO_TARGET_CHECK=1` to use only that
   per-package protection.
 
-Loops in methods and in package-level initializers are never rewritten, as with
+Loops in package-level initializers are never rewritten, as with
 `-split`.
 
 To see what happened, set `LOOPVEC_TOOLEXEC_LOG` to a file; one line is appended

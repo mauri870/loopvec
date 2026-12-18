@@ -37,7 +37,6 @@ var (
 	splitMode    = flag.Bool("split", false, "write simd variant to file_simd.go and add //go:build !goexperiment.simd to original")
 	diffMode     = flag.Bool("d", false, "display unified diff instead of rewritten source")
 	jsonMode     = flag.Bool("json", false, "print one JSON line per candidate loop (file, line, func, vectorized, reason) instead of rewriting")
-	allowMethods = flag.Bool("methods", false, "rewrite loops inside methods")
 	floatReassoc = flag.Bool("fp-reassoc", false, "rewrite floating-point sums and products by regrouping the additions, which can change the result in the last bits")
 	cpuProfile   = flag.String("cpuprofile", "", "write a CPU profile of the run to `file`")
 	memProfile   = flag.String("memprofile", "", "write a heap profile at the end of the run to `file`")
@@ -141,7 +140,7 @@ func run(patterns []string) error {
 		if *jsonMode {
 			process = processPkgJSON
 		}
-		if err := process(fset, pkg, *allowMethods); err != nil {
+		if err := process(fset, pkg); err != nil {
 			fmt.Fprintf(os.Stderr, "loopvec: %s: %v\n", pkg.ID, err)
 			hasErr = true
 		}
@@ -183,7 +182,7 @@ func withoutGoExperimentSimd(env []string) []string {
 	return out
 }
 
-func processPkg(fset *token.FileSet, pkg *packages.Package, allowMethods bool) error {
+func processPkg(fset *token.FileSet, pkg *packages.Package) error {
 	info := pkg.TypesInfo
 	if info == nil {
 		return fmt.Errorf("no type info available")
@@ -202,7 +201,7 @@ func processPkg(fset *token.FileSet, pkg *packages.Package, allowMethods bool) e
 			return fmt.Errorf("read %s: %w", path, err)
 		}
 
-		result, err := rewrite.File(fset, file, info, src, rewrite.Options{AllowMethods: allowMethods, FloatReassoc: *floatReassoc, HelperDefined: helperDefined})
+		result, err := rewrite.File(fset, file, info, src, rewrite.Options{FloatReassoc: *floatReassoc, HelperDefined: helperDefined})
 		if err != nil {
 			return fmt.Errorf("rewrite %s: %w", path, err)
 		}
@@ -257,7 +256,7 @@ type jsonCandidate struct {
 // every loop that got vectorized, and those that did not but come close; see
 // analysis.AnalyzeExplain. Files with a build constraint are skipped, matching
 // rewrite.File.
-func processPkgJSON(fset *token.FileSet, pkg *packages.Package, allowMethods bool) error {
+func processPkgJSON(fset *token.FileSet, pkg *packages.Package) error {
 	info := pkg.TypesInfo
 	if info == nil {
 		return fmt.Errorf("no type info available")
@@ -268,7 +267,7 @@ func processPkgJSON(fset *token.FileSet, pkg *packages.Package, allowMethods boo
 		if rewrite.HasBuildConstraint(file) {
 			continue
 		}
-		for _, c := range analysis.AnalyzeExplain(fset, file, info, analysis.Options{AllowMethods: allowMethods, FloatReassoc: *floatReassoc}) {
+		for _, c := range analysis.AnalyzeExplain(fset, file, info, analysis.Options{FloatReassoc: *floatReassoc}) {
 			line := jsonCandidate{
 				File:       c.File,
 				Line:       c.Line,

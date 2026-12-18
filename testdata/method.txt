@@ -1,0 +1,307 @@
+# Loops in methods are rewritten like loops in functions, whatever the receiver:
+# pointer, value, blank, unnamed, named slice or generic. So are loops in
+# functions with blank or variadic parameters, and in a function named _.
+
+# The scalar program is the reference behavior.
+exec go run ./testmain
+cmp stdout testmain/output
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+cmpenv stderr stderr.want
+cmp ops_simd.go ops_simd.go.want
+
+# The simd build must behave identically.
+env GOEXPERIMENT=simd
+exec go run ./testmain
+cmp stdout testmain/output
+
+-- go.mod --
+module example.com/test
+
+go 1.28
+-- ops.go --
+package test
+
+type A struct{ x []float32 }
+type B struct{}
+type S []int32
+type G[T any] struct{ v T }
+
+func (a *A) Add(dst, b []float32) {
+	for i := range dst {
+		dst[i] = a.x[i] + b[i]
+	}
+}
+
+func (B) Add(dst, b []float32) {
+	for i := range dst {
+		dst[i] += b[i]
+	}
+}
+
+func (_ B) Mul(dst []float32, _ int) {
+	for i := range dst {
+		dst[i] *= 2
+	}
+}
+
+func (*A) Sub(dst []float32, _ ...string) {
+	for i := range dst {
+		dst[i] -= 1
+	}
+}
+
+func (s S) Inc() {
+	for i := range s {
+		s[i]++
+	}
+}
+
+func (B) Sum(s []int32) int32 {
+	var t int32
+	for _, v := range s {
+		t += v
+	}
+	return t
+}
+
+func (g G[T]) Neg(s []int32) {
+	for i := range s {
+		s[i] = -s[i]
+	}
+}
+
+func (g *G[T]) Xor(a, b []int32) {
+	for i := range a {
+		a[i] = (a[i] &^ b[i]) ^ 3
+	}
+}
+
+func (B) Init(s []int32) {
+	for i := range s {
+		s[i] += 5
+	}
+}
+
+func Variadic(dst []int32, extra ...int32) {
+	for i := range dst {
+		dst[i] += 7
+	}
+}
+
+func Blank(_ int, dst []int32) {
+	for i := range dst {
+		dst[i] += 9
+	}
+}
+
+func _(dst []int32) {
+	for i := range dst {
+		dst[i] += 1
+	}
+}
+-- ops_simd.go.want --
+//go:build goexperiment.simd
+
+package test
+
+import (
+	"simd"
+	"unsafe"
+)
+
+type A struct{ x []float32 }
+type B struct{}
+type S []int32
+type G[T any] struct{ v T }
+
+func (a *A) Add(dst, b []float32) {
+	if a != nil && !_loopvecOverlap(dst, a.x) && !_loopvecOverlap(dst, b) && len(dst) <= len(a.x) && len(dst) <= len(b) {
+		_sa_x := a.x
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(_sa_x[_i:])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst {
+			dst[i] = a.x[i] + b[i]
+		}
+	}
+}
+
+func (B) Add(dst, b []float32) {
+	if !_loopvecOverlap(dst, b) && len(dst) <= len(b) {
+		for _i := 0; _i < len(dst); {
+			_v1, _n := simd.LoadFloat32sPart(dst[_i:])
+			_v2, _ := simd.LoadFloat32sPart(b[_i:])
+			_v1.Add(_v2).StorePart(dst[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range dst {
+			dst[i] += b[i]
+		}
+	}
+}
+
+func (_ B) Mul(dst []float32, _ int) {
+	_vcFloat32s2 := simd.BroadcastFloat32s(2)
+	for _i := 0; _i < len(dst); {
+		_v1, _n := simd.LoadFloat32sPart(dst[_i:])
+		_v1.Mul(_vcFloat32s2).StorePart(dst[_i:])
+		_i += _n
+	}
+}
+
+func (*A) Sub(dst []float32, _ ...string) {
+	_vcFloat32s3 := simd.BroadcastFloat32s(1)
+	for _i := 0; _i < len(dst); {
+		_v1, _n := simd.LoadFloat32sPart(dst[_i:])
+		_v1.Sub(_vcFloat32s3).StorePart(dst[_i:])
+		_i += _n
+	}
+}
+
+func (s S) Inc() {
+	for i := range s {
+		s[i]++
+	}
+}
+
+func (B) Sum(s []int32) int32 {
+	var t int32
+	{
+		_i := 0
+		if len(s) >= 64 {
+			_a1 := simd.BroadcastInt32s(0)
+			_lanes := _a1.Len()
+			for ; _i+_lanes <= len(s); _i += _lanes {
+				_v1 := simd.LoadInt32s(s[_i:])
+				_a1 = _a1.Add(_v1)
+			}
+			t = t + _a1.ReduceSum()
+		}
+		for _k := _i; _k < len(s); _k++ {
+			v := s[_k]
+			t += v
+		}
+	}
+	return t
+}
+
+func (g G[T]) Neg(s []int32) {
+	for _i := 0; _i < len(s); {
+		_v1, _n := simd.LoadInt32sPart(s[_i:])
+		_v1.Neg().StorePart(s[_i:])
+		_i += _n
+	}
+}
+
+func (g *G[T]) Xor(a, b []int32) {
+	_vcBInt32s6 := simd.BroadcastInt32s(3)
+	if !_loopvecOverlap(a, b) && len(a) <= len(b) {
+		for _i := 0; _i < len(a); {
+			_v1, _n := simd.LoadInt32sPart(a[_i:])
+			_v2, _ := simd.LoadInt32sPart(b[_i:])
+			_v1.AndNot(_v2).Xor(_vcBInt32s6).StorePart(a[_i:])
+			_i += _n
+		}
+	} else {
+		for i := range a {
+			a[i] = (a[i] &^ b[i]) ^ 3
+		}
+	}
+}
+
+func (B) Init(s []int32) {
+	_vcInt32s7 := simd.BroadcastInt32s(5)
+	for _i := 0; _i < len(s); {
+		_v1, _n := simd.LoadInt32sPart(s[_i:])
+		_v1.Add(_vcInt32s7).StorePart(s[_i:])
+		_i += _n
+	}
+}
+
+func Variadic(dst []int32, extra ...int32) {
+	_vcInt32s8 := simd.BroadcastInt32s(7)
+	for _i := 0; _i < len(dst); {
+		_v1, _n := simd.LoadInt32sPart(dst[_i:])
+		_v1.Add(_vcInt32s8).StorePart(dst[_i:])
+		_i += _n
+	}
+}
+
+func Blank(_ int, dst []int32) {
+	_vcInt32s9 := simd.BroadcastInt32s(9)
+	for _i := 0; _i < len(dst); {
+		_v1, _n := simd.LoadInt32sPart(dst[_i:])
+		_v1.Add(_vcInt32s9).StorePart(dst[_i:])
+		_i += _n
+	}
+}
+
+func _(dst []int32) {
+	_vcInt32s10 := simd.BroadcastInt32s(1)
+	for _i := 0; _i < len(dst); {
+		_v1, _n := simd.LoadInt32sPart(dst[_i:])
+		_v1.Add(_vcInt32s10).StorePart(dst[_i:])
+		_i += _n
+	}
+}
+
+func _loopvecOverlap[T any](a, b []T, window ...int) bool {
+	aLo, aHi, bLo, bHi := 0, len(a), 0, len(b)
+	if len(window) == 4 {
+		aLo, aHi, bLo, bHi = window[0], window[1], window[2], window[3]
+	}
+	if aLo >= aHi || bLo >= bHi {
+		return false
+	}
+	size := unsafe.Sizeof(a[0])
+	aBase := uintptr(unsafe.Pointer(unsafe.SliceData(a)))
+	bBase := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
+	aStart, aEnd := aBase+uintptr(aLo)*size, aBase+uintptr(aHi)*size
+	bStart, bEnd := bBase+uintptr(bLo)*size, bBase+uintptr(bHi)*size
+	return aStart < bEnd && bStart < aEnd
+}
+-- stderr.want --
+loopvec: rewrote 11 loop(s) in $WORK/ops.go
+-- testmain/main.go --
+package main
+
+import (
+	"fmt"
+
+	m "example.com/test"
+)
+
+type adder interface{ Add(dst, b []float32) }
+
+func main() {
+	f, i := make([]float32, 67), make([]int32, 67)
+	for k := range f {
+		f[k], i[k] = float32(k), int32(k*7-200)
+	}
+	d := make([]float32, 67)
+	a := &m.A{}
+	_ = a
+	var x adder = m.B{}
+	x.Add(d, f)
+	m.B{}.Mul(d, 0)
+	a.Sub(d, "x")
+	fn := m.B.Add
+	fn(m.B{}, d, f)
+	m.S(i).Inc()
+	m.G[int]{}.Neg(i)
+	(&m.G[string]{}).Xor(i, i[:])
+	m.B{}.Init(i)
+	m.Variadic(i, 1, 2)
+	m.Blank(0, i)
+	fmt.Println(d, i, m.B{}.Sum(i))
+}
+-- testmain/output --
+[-1 2 5 8 11 14 17 20 23 26 29 32 35 38 41 44 47 50 53 56 59 62 65 68 71 74 77 80 83 86 89 92 95 98 101 104 107 110 113 116 119 122 125 128 131 134 137 140 143 146 149 152 155 158 161 164 167 170 173 176 179 182 185 188 191 194 197] [24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24 24] 1608

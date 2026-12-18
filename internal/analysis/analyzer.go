@@ -4,15 +4,12 @@ package analysis
 import (
 	"go/ast"
 	"go/types"
-	"slices"
 
 	"github.com/mauri870/loopvec/internal/loopir"
 )
 
 // Options controls what Analyze and AnalyzeExplain accept.
 type Options struct {
-	// AllowMethods enables loops inside methods; see Analyze.
-	AllowMethods bool
 	// FloatReassoc allows regrouping a floating-point sum or product; see
 	// loopir.Options.
 	FloatReassoc bool
@@ -30,17 +27,12 @@ func (o Options) Plan() loopir.Options {
 // of the compiler-generated package initializer, where the simd operations are
 // not resolved and the program fails to link.
 //
-// Loops in a function named init or _, and in a function with a variadic
-// parameter, are skipped too (see skipReason).
-//
-// When allowMethods is false, loops inside methods (functions with a receiver)
-// are skipped. They were off by default because of a compiler crash on method
-// bodies in simd-tagged files (golang/go#80657), which go1.28rc1 has fixed.
+// Loops in a function named init are skipped too (see skipReason).
 func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 	var plans []*loopir.Plan
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Body == nil || skipReason(fn, opts) != "" {
+		if !ok || fn.Body == nil || skipReason(fn) != "" {
 			continue
 		}
 		results := loopir.NamedResults(fn, info)
@@ -58,17 +50,9 @@ func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 }
 
 // skipReason returns why no loop in fn is considered, or "" when they are.
-func skipReason(fn *ast.FuncDecl, opts Options) loopir.Reason {
-	switch {
-	case fn.Recv != nil && !opts.AllowMethods:
-		return loopir.ReasonMethodSkipped
-	case fn.Recv == nil && (fn.Name.Name == "init" || fn.Name.Name == "_"):
+func skipReason(fn *ast.FuncDecl) loopir.Reason {
+	if fn.Recv == nil && fn.Name.Name == "init" {
 		return loopir.ReasonInitSkipped
-	case fn.Type.Params != nil && slices.ContainsFunc(fn.Type.Params.List, func(f *ast.Field) bool {
-		_, ok := f.Type.(*ast.Ellipsis)
-		return ok
-	}):
-		return loopir.ReasonVariadicSkipped
 	}
 	return ""
 }

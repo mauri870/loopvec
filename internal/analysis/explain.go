@@ -32,7 +32,7 @@ func AnalyzeExplain(fset *token.FileSet, file *ast.File, info *types.Info, opts 
 		if !ok || fn.Body == nil {
 			continue
 		}
-		skip := skipReason(fn, opts)
+		skip := skipReason(fn)
 		results := loopir.NamedResults(fn, info)
 		reserved := loopir.UsesReservedNames(fn)
 		ast.Inspect(fn.Body, func(n ast.Node) bool {

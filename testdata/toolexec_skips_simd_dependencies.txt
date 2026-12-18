@@ -5,7 +5,7 @@
 env GOEXPERIMENT=simd
 env GOCACHE=$WORK/gocache
 env LOOPVEC_TOOLEXEC_LOG=$WORK/log
-env LOOPVEC_TOOLEXEC_LOG_PKGS=internal/strconv,strconv,sync,sync/atomic,simd,runtime,fmt
+env LOOPVEC_TOOLEXEC_LOG_PKGS=internal/strconv,strconv,sync,sync/atomic,simd,runtime
 exec go build -toolexec=$LOOPVEC_TOOLEXEC -o app .
 ! stdout .
 ! stderr .

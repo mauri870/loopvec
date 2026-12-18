@@ -106,9 +106,6 @@ const (
 	// propagate the NaN and order the zeros. arm64 matches Go, so the result
 	// would depend on the machine.
 	ReasonFloatMinMax Reason = "float min and max differ from Go's on some architectures (NaN and signed zero)"
-	// ReasonTernaryLogic covers bitwise operations that the compiler fuses into one
-	// instruction and gets wrong (see miscompiledLogic).
-	ReasonTernaryLogic Reason = "the compiler miscompiles these bitwise operations on signed integers"
 	// ReasonReservedName covers a loop in a function that uses an identifier
 	// beginning with an underscore, other than _ itself. Every name loopvec adds
 	// begins with one (_i, _count, _w1, _v1, _vcFloat32s0, _sx_f, ...), and code
@@ -121,18 +118,11 @@ const (
 	// names something other than those packages: the code would call or convert
 	// with the wrong thing.
 	ReasonShadowedName Reason = "a name the rewritten code relies on (len, min, simd, ...) means something else here"
-	// ReasonMethodSkipped covers a loop inside a method, skipped unless
-	// -methods is passed (see analysis.Analyze's doc comment).
-	ReasonMethodSkipped Reason = "loops inside methods are skipped without -methods"
-	// ReasonInitSkipped covers a loop in a function named init or _. A package may
-	// declare several of them, and the compiler named the simd clone of each after
-	// the function, so two clones in one package were declared twice (init@simd0
+	// ReasonInitSkipped covers a loop in a function named init. A package may
+	// declare several of them, and the compiler names the simd clone of each after
+	// the function, so two clones in one package are declared twice (init@simd0
 	// redeclared in this block). golang/go#84077, fixed on tip after go1.28rc1.
-	ReasonInitSkipped Reason = "functions named init or _ can be declared more than once, which the simd clones' names cannot"
-	// ReasonVariadicSkipped covers a loop in a function with a variadic parameter.
-	// Before golang/go#81880 was fixed, the compiler's dispatcher passed the slice
-	// to the clone as one argument and the build failed.
-	ReasonVariadicSkipped Reason = "loops in functions with a variadic parameter fail to build on some toolchains"
+	ReasonInitSkipped Reason = "functions named init can be declared more than once, which the simd clones' names cannot"
 	// ReasonZeroFillSkipped covers dst[i] = 0: the compiler already turns
 	// this into memclr, which beats a vector loop, so it's left alone on
 	// purpose rather than for lack of support.
@@ -148,9 +138,9 @@ const (
 // shape.
 func (r Reason) Stage() string {
 	switch r {
-	case ReasonMethodSkipped, ReasonInitSkipped, ReasonVariadicSkipped, ReasonReservedName, ReasonShadowedName:
+	case ReasonInitSkipped, ReasonReservedName, ReasonShadowedName:
 		return "analysis"
-	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop, ReasonTernaryLogic:
+	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop:
 		return "plan"
 	}
 	return "lower"
