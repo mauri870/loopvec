@@ -9,7 +9,6 @@ against.
 |---|---|---|---|
 | [#80146](https://github.com/golang/go/issues/80146) `prove` misses facts that hold on every path into a block | open | the scalar loop that ends a reduction keeps its bounds checks, so short reductions are slower | none; the loop is correct, only slower on short input |
 | [#80835](https://github.com/golang/go/issues/80835) legacy SSE encodings in functions using simd cause AVX-SSE transition penalties | open, fix pending (CLs 825145, 825146, in tip) | speed of any scalar float code that runs after a rewritten loop, in the same function or another | none yet; the portable `simd` package has no `ClearAVXUpperBits` |
-| [#81845](https://github.com/golang/go/issues/81845) calls left unresolved when inlined into a package initializer | closed as a duplicate of [#80689](https://github.com/golang/go/issues/80689), which is fixed in rc1 | loops in package-level `var x = func() {...}()` | not rewritten (the generated initializer fails to link), see `package_initializer_no_rewrite.txt` and `toolexec_package_initializer.txt` |
 | [#81846](https://github.com/golang/go/issues/81846) `Float32s.Neg` rebuilds its sign constant every iteration | open | speed of negation loops | none; the loop is correct, only slower than it should be |
 | [#82002](https://github.com/golang/go/issues/82002) `Min` and `Max` on floats differ from Go's for NaN and -0 | open | float `min`/`max` | not rewritten (`float min and max differ from Go's ...`) |
 | [#84077](https://github.com/golang/go/issues/84077) two `init` functions that use simd declare `init@simd0` twice | closed, fixed on tip (CL 874281), fails on rc1 | loops in `init` | not rewritten, see `init_no_rewrite.txt` |
@@ -60,14 +59,6 @@ legacy SSE loses about 15 points of peak until the clear is added. The same thre
 `ClearAVXUpperBits()` at the return of every short leaf function costing about 0.8 ns per
 call, so inserting it unconditionally is not free. loopvec does not emit it yet; it is
 amd64-only and would need an arch-tagged helper.
-
-## #81845 and #80689: simd in a package initializer
-
-A simd call that the compiler inlines into a package-level variable initializer leaves the
-link unresolved. The Go team tracked it as
-[#80689](https://github.com/golang/go/issues/80689), fixed on tip by `01ec31ee83` ("handle
-simd-dependent package-var initializers") and `53e6890653` (init order). loopvec still leaves
-loops in initializers alone. rc1 has both commits, so that can change.
 
 ## #81846: `Neg` rebuilds a constant
 

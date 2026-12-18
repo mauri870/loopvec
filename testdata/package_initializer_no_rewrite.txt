@@ -1,6 +1,6 @@
-# A loop in a package-level variable initializer runs inside the compiler's
-# generated package initializer, where simd operations do not link, so it is not
-# rewritten. The same kind of loop in a function is.
+# A loop in a package-level variable initializer runs once at program start, and
+# loopvec only looks inside function declarations, so it is not rewritten. The
+# same kind of loop in a function is.
 
 loopvec .
 cmp stdout stdout.want

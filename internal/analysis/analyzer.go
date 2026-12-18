@@ -22,10 +22,9 @@ func (o Options) Plan() loopir.Options {
 
 // Analyze walks a file's AST and returns a plan for every vectorizable loop.
 //
-// Only loops inside function bodies are considered. A loop in a package-level
-// variable initializer, such as var t = func() []byte { ... }(), runs as part
-// of the compiler-generated package initializer, where the simd operations are
-// not resolved and the program fails to link.
+// Only loops inside function declarations are considered. A loop in a
+// package-level variable initializer, such as var t = func() []byte { ... }(),
+// runs once at program start and is left alone.
 //
 // Loops in a function named init are skipped too (see skipReason).
 func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
