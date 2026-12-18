@@ -31,9 +31,6 @@ type Result struct {
 
 // Options controls how File rewrites a source file.
 type Options struct {
-	// AllowMethods enables rewriting of loops inside methods; see
-	// analysis.Analyze for the caveat.
-	AllowMethods bool
 	// FloatReassoc allows regrouping a floating-point sum or product, which can
 	// change the result in the last bits; see loopir.Options.
 	FloatReassoc bool
@@ -54,7 +51,7 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 	if !opts.Compiler && HasBuildConstraint(file) {
 		return Result{Src: src}, nil
 	}
-	plans := analysis.Analyze(file, info, analysis.Options{AllowMethods: opts.AllowMethods, FloatReassoc: opts.FloatReassoc})
+	plans := analysis.Analyze(file, info, analysis.Options{FloatReassoc: opts.FloatReassoc})
 	if len(plans) == 0 {
 		return Result{Src: src}, nil
 	}
@@ -74,10 +71,6 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 	}
 	needsOverlapHelper := false
 	needsSimd := false
-	// rewritten holds the functions given a rewritten loop, by their index
-	// among the file's function declarations. Rewriting changes only loop
-	// bodies and appends the overlap helper, so the indexes stay valid.
-	rewritten := map[int]bool{}
 
 	for _, plan := range plans {
 		stmtNode := plan.Loop.Node
@@ -103,11 +96,6 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 			end:   stmtNode.End(),
 			text:  repl,
 		})
-		for i, fd := range funcDecls(file) {
-			if fd.Pos() <= stmtNode.Pos() && stmtNode.End() <= fd.End() {
-				rewritten[i] = true
-			}
-		}
 		if pre != "" {
 			extraStmts = append(extraStmts, struct {
 				pos  token.Pos
@@ -177,11 +165,6 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 	if err != nil {
 		return Result{}, fmt.Errorf("format error: %w\nsource:\n%s", err, result)
 	}
-
-	// Rename blank identifier parameters to avoid a gotip GOEXPERIMENT=simd
-	// compiler bug where _ params in simd-using functions produce
-	// "cannot use _ as value or type".
-	formatted = fixBlankParams(fset, formatted, rewritten)
 
 	return Result{Src: formatted, Rewrites: len(replacements), DefinesHelper: definesHelper}, nil
 }
@@ -308,8 +291,9 @@ func conditions(plan *loopir.Plan) []string {
 // usesGoto reports whether the function declaration of file around node has a goto.
 func usesGoto(file *ast.File, node ast.Node) bool {
 	found := false
-	for _, fd := range funcDecls(file) {
-		if fd.Pos() > node.Pos() || node.End() > fd.End() {
+	for _, decl := range file.Decls {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || fd.Pos() > node.Pos() || node.End() > fd.End() {
 			continue
 		}
 		ast.Inspect(fd, func(n ast.Node) bool {
@@ -382,59 +366,6 @@ func ensureOverlapHelper(src []byte) []byte {
 		return src
 	}
 	return append(src, []byte(overlapHelperSrc)...)
-}
-
-// fixBlankParams renames blank identifier (_) function parameters in src to
-// _p0, _p1, … to work around a gotip GOEXPERIMENT=simd compiler bug:
-// blank params in functions that contain simd code cause the SIMD lowering
-// pass to emit "cannot use _ as value or type". Only the functions loopvec
-// rewrote, given by their funcDecls index in rewritten, are renamed: they
-// mention no name that begins with an underscore, so the new names cannot
-// capture anything, while in another function a _p0 parameter could hide a
-// package-level _p0.
-func fixBlankParams(fset *token.FileSet, src []byte, rewritten map[int]bool) []byte {
-	file, err := parser.ParseFile(fset, "", src, parser.ParseComments)
-	if err != nil {
-		return src
-	}
-
-	counter := 0
-	changed := false
-	for i, fd := range funcDecls(file) {
-		if fd.Type.Params == nil || !rewritten[i] {
-			continue
-		}
-		for _, field := range fd.Type.Params.List {
-			for _, name := range field.Names {
-				if name.Name == "_" {
-					name.Name = fmt.Sprintf("_p%d", counter)
-					counter++
-					changed = true
-				}
-			}
-		}
-	}
-
-	if !changed {
-		return src
-	}
-
-	var buf bytes.Buffer
-	if err := format.Node(&buf, fset, file); err != nil {
-		return src
-	}
-	return buf.Bytes()
-}
-
-// funcDecls returns the function declarations of file in source order.
-func funcDecls(file *ast.File) []*ast.FuncDecl {
-	var fds []*ast.FuncDecl
-	for _, decl := range file.Decls {
-		if fd, ok := decl.(*ast.FuncDecl); ok {
-			fds = append(fds, fd)
-		}
-	}
-	return fds
 }
 
 // ensureImport adds an import of path to the source if not already present.

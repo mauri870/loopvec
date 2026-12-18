@@ -1,8 +1,7 @@
 # A shift is only rewritten when its count is a non-negative constant or an
 # unsigned variable: a negative signed count makes Go panic, and evaluating it
 # once before the loop would not. simd also has no 8-bit shifts. The 64-bit
-# signed right shift, which only a development toolchain has, is in
-# shift_right_int64.txt.
+# signed right shift is in shift_right_int64.txt.
 
 cp ops.go ops.go.orig
 loopvec -split .
@@ -14,7 +13,7 @@ cmp ops.go ops.go.orig
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

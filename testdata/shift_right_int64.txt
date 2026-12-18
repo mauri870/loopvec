@@ -1,20 +1,12 @@
-# A signed right shift of int64 elements needs Int64s.ShiftAllRight, which the
-# release toolchain's simd does not have, so the loop is left alone there. A
-# development toolchain has it, and it shifts arithmetically as Go's >> does, for
-# negative numbers and for counts at and past the element width.
+# A signed right shift of int64 elements uses Int64s.ShiftAllRight, which shifts
+# arithmetically as Go's >> does, for negative numbers and for counts at and past
+# the element width.
 
 # The scalar program is the reference behavior.
 exec go run ./testmain
 cmp stdout testmain/output
 
 cp ops.go ops.go.orig
-[!tip] loopvec -split .
-[!tip] ! stdout .
-[!tip] ! stderr .
-[!tip] ! exists ops_simd.go
-[!tip] cmp ops.go ops.go.orig
-[!tip] stop 'the release toolchain has no 64-bit signed right shift'
-
 loopvec -split .
 ! stdout .
 cmpenv stderr stderr.want
@@ -28,7 +20,7 @@ cmp stdout testmain/output
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

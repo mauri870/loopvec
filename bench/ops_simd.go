@@ -322,11 +322,7 @@ func SumInt32s(a []int32, init int32) int32 {
 				_v1 := simd.LoadInt32s(a[_i:])
 				_a1 = _a1.Add(_v1)
 			}
-			var _buf1 [16]int32
-			_a1.Store(_buf1[:])
-			for _, _x := range _buf1[:_lanes] {
-				sum = sum + _x
-			}
+			sum = sum + _a1.ReduceSum()
 		}
 		for i := _i; i < len(a); i++ {
 			sum += a[i]
@@ -348,11 +344,7 @@ func DotInt32s(a, b []int32) int32 {
 					_v2 := simd.LoadInt32s(b[_i:])
 					_a1 = _a1.Add(_v1.Mul(_v2))
 				}
-				var _buf1 [16]int32
-				_a1.Store(_buf1[:])
-				for _, _x := range _buf1[:_lanes] {
-					sum = sum + _x
-				}
+				sum = sum + _a1.ReduceSum()
 			}
 			for i := _i; i < len(a); i++ {
 				sum += a[i] * b[i]
@@ -417,11 +409,7 @@ func SumFloat32s(a []float32) float32 {
 			_a1_0 = _a1_0.Add(_a1_1)
 			_a1_0 = _a1_0.Add(_a1_2)
 			_a1_0 = _a1_0.Add(_a1_3)
-			var _buf1 [16]float32
-			_a1_0.Store(_buf1[:])
-			for _, _x := range _buf1[:_lanes] {
-				sum = sum + _x
-			}
+			sum = sum + _a1_0.ReduceSum()
 		}
 		for i := _i; i < len(a); i++ {
 			sum += a[i]
@@ -463,11 +451,7 @@ func DotFloat32s(a, b []float32) float32 {
 				_a1_0 = _a1_0.Add(_a1_1)
 				_a1_0 = _a1_0.Add(_a1_2)
 				_a1_0 = _a1_0.Add(_a1_3)
-				var _buf1 [16]float32
-				_a1_0.Store(_buf1[:])
-				for _, _x := range _buf1[:_lanes] {
-					sum = sum + _x
-				}
+				sum = sum + _a1_0.ReduceSum()
 			}
 			for i := _i; i < len(a); i++ {
 				sum += a[i] * b[i]
@@ -554,11 +538,7 @@ func DotFloat64s(a, b []float64) float64 {
 				_a1_0 = _a1_0.Add(_a1_1)
 				_a1_0 = _a1_0.Add(_a1_2)
 				_a1_0 = _a1_0.Add(_a1_3)
-				var _buf1 [8]float64
-				_a1_0.Store(_buf1[:])
-				for _, _x := range _buf1[:_lanes] {
-					sum = sum + _x
-				}
+				sum = sum + _a1_0.ReduceSum()
 			}
 			for i := _i; i < len(a); i++ {
 				sum += a[i] * b[i]

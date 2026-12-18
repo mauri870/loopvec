@@ -1,6 +1,5 @@
-# A package-level initializer that contains a vectorizable loop must not break
-# the build: rewriting it would leave simd calls in the generated package
-# initializer, which fails at link time. Only the function's loop is rewritten.
+# A package with a vectorizable loop in a package-level initializer builds through
+# the wrapper, which rewrites only the function's loop.
 
 env GOEXPERIMENT=simd
 env GOCACHE=$WORK/gocache
@@ -17,7 +16,7 @@ cmp stdout want.out
 -- go.mod --
 module example.com/app
 
-go 1.27.4
+go 1.28
 -- vec/vec.go --
 package vec
 

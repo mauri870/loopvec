@@ -23,7 +23,7 @@ cmp stdout testmain/output
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 
@@ -146,7 +146,7 @@ import (
 	"unsafe"
 )
 
-func Blank(dst, a []int32, _p0 int) {
+func Blank(dst, a []int32, _ int) {
 	_vcInt32s0 := simd.BroadcastInt32s(1)
 	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {

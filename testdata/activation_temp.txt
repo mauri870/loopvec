@@ -27,7 +27,7 @@ cmp stdout scalar.out
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

@@ -25,7 +25,7 @@ Packages are left alone when:
 
 - `GOEXPERIMENT` does not enable `simd`.
 - They are `simd` itself or anything `simd` or the runtime depends on (`strconv`,
-  `sync`, `sync/atomic`, `math`, and more; on Go 1.27 also `fmt` and `os`).
+  `sync`, `sync/atomic`, `math`, and more).
   Rewritten code imports `simd`, so rewriting these would create an import cycle.
 - They use cgo, or the build uses `-race`, `-msan`, `-asan`, `-shared`,
   `-dynlink` or `-trimpath`.
@@ -45,7 +45,7 @@ Packages are left alone when:
   fail to link. Set `LOOPVEC_TOOLEXEC_NO_TARGET_CHECK=1` to use only that
   per-package protection.
 
-Loops in methods and in package-level initializers are never rewritten, as with
+Loops in package-level initializers are never rewritten, as with
 `-split`.
 
 To see what happened, set `LOOPVEC_TOOLEXEC_LOG` to a file; one line is appended
