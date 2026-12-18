@@ -56,7 +56,7 @@ func run(out string) error {
 	path := filepath.Join(goroot, "src", "simd", "simd_stubs.go")
 	src, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("%s has no simd package (needs Go 1.27 or later): %w", version, err)
+		return fmt.Errorf("%s has no simd package (needs Go 1.28rc1 or later): %w", version, err)
 	}
 	methods, err := parseMethods(path, src)
 	if err != nil {

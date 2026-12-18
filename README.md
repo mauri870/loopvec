@@ -2,13 +2,13 @@
 
 `loopvec` analyzes Go source packages and rewrites element-wise loops to use Go's
 experimental [simd](https://pkg.go.dev/simd) package for **automatic SIMD
-vectorization**. Rewritten code requires `GOEXPERIMENT=simd` (Go 1.27+).
+vectorization**. Rewritten code requires `GOEXPERIMENT=simd` (Go 1.28rc1+ or gotip).
 
 Go blog post: https://go.dev/blog/simd-experiment
 
 > NOTE:  SIMD support in Go is experimental, so there are several bugs lurking around, both in the Go compiler/runtime and this tool.
 > The bugs that affect loopvec and/or Go are in [BUGS.md](BUGS.md).
-> For now, prioritize testing with [`gotip`](https://pkg.go.dev/golang.org/dl/gotip).
+> loopvec needs go1.28rc1 or [`gotip`](https://pkg.go.dev/golang.org/dl/gotip); gotip has fixes that rc1 does not.
 
 ## What it detects
 
@@ -97,7 +97,7 @@ place, so it's never fused — it just doesn't get vectorized.
 Synthetic benchmarks from [bench/](bench/) on an AMD Ryzen 9 9950X3D (AVX-512) show **~4.5x faster**
 on geomean, ranging from 2.2x to 40x at 4K and 1M elements. At 64 elements the range is 0.8x to 11x:
 `MinUint16s` and the float32 sum and dot product are slower than the scalar loop. Both builds run on
-one core with `GODEBUG=asyncpreemptoff=1` ([golang/go#81847](BUGS.md)).
+one core with go1.27.4 and `GODEBUG=asyncpreemptoff=1` ([golang/go#81847](BUGS.md)).
 
 <details>
 <summary>bench.txt</summary>
@@ -541,7 +541,7 @@ included, without touching any source file. See [toolexec.md](toolexec.md).
 
 ## Requirements
 
-- Go 1.27.4 or later
+- Go 1.28rc1 or later, or gotip
 - `GOEXPERIMENT=simd` at build time for the rewritten code
 
 ## Known Limitations

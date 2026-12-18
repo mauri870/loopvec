@@ -15,7 +15,7 @@ cmp stdout testmain/output
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- a.go --
 package test
 

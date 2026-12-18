@@ -12,8 +12,7 @@ cp ops.go ops.go.orig
 loopvec -split .
 ! stdout .
 cmpenv stderr stderr.want
-[!tip] cmp ops_simd.go ops_simd.go.want
-[tip] cmp ops_simd.go ops_simd.go.tip.want
+cmp ops_simd.go ops_simd.go.want
 cmp ops.go ops.go.guarded
 
 # The simd build must behave identically.
@@ -24,7 +23,7 @@ cmp stdout testmain/output
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 
@@ -74,137 +73,6 @@ func Mixed(dst *Vec, src []float32) {
 	}
 }
 -- ops_simd.go.want --
-//go:build goexperiment.simd
-
-package test
-
-import (
-	"simd"
-	"unsafe"
-)
-
-type Vec struct {
-	Values []float32
-	Other  []float32
-	Inner  struct{ Data []float32 }
-}
-
-type Ints struct{ N []int32 }
-
-func Scale(v *Vec, a float32) {
-	_vcFloat32s0 := simd.BroadcastFloat32s(a)
-	{
-		_sv_Values := v.Values
-		for _i := 0; _i < len(v.Values); {
-			_v1, _n := simd.LoadFloat32sPart(_sv_Values[_i:])
-			_v1.Mul(_vcFloat32s0).StorePart(_sv_Values[_i:])
-			_i += _n
-		}
-	}
-}
-
-func Add(dst, a *Vec) {
-	if a != nil && !_loopvecOverlap(dst.Values, a.Values) && len(dst.Values) <= len(a.Values) {
-		_sdst_Values, _sa_Values := dst.Values, a.Values
-		for _i := 0; _i < len(dst.Values); {
-			_v1, _n := simd.LoadFloat32sPart(_sdst_Values[_i:])
-			_v2, _ := simd.LoadFloat32sPart(_sa_Values[_i:])
-			_v1.Add(_v2).StorePart(_sdst_Values[_i:])
-			_i += _n
-		}
-	} else {
-		for i := range dst.Values {
-			dst.Values[i] += a.Values[i]
-		}
-	}
-}
-
-func Nested(v *Vec, n int) {
-	_vcFloat32s2 := simd.BroadcastFloat32s(2)
-	if v != nil && !_loopvecOverlap(v.Inner.Data, v.Other, 0, n, 0, n) && n > 0 && n <= len(v.Inner.Data) && n <= len(v.Other) {
-		_sv_Inner_Data, _sv_Other := v.Inner.Data, v.Other
-		for _i := 0; _i < n; {
-			_v1, _n := simd.LoadFloat32sPart(_sv_Other[_i:n])
-			_v1.Mul(_vcFloat32s2).StorePart(_sv_Inner_Data[_i:n])
-			_i += _n
-		}
-	} else {
-		for i := 0; i < n; i++ {
-			v.Inner.Data[i] = v.Other[i] * 2
-		}
-	}
-}
-
-func Copy(dst, src *Vec) {
-	if src != nil && !_loopvecOverlap(dst.Values, src.Values) && len(dst.Values) <= len(src.Values) {
-		_sdst_Values, _ssrc_Values := dst.Values, src.Values
-		copy(_sdst_Values, _ssrc_Values)
-	} else {
-		for i := range dst.Values {
-			dst.Values[i] = src.Values[i]
-		}
-	}
-}
-
-func SumAll(v Ints) int32 {
-	var s int32
-	{
-		_sv_N := v.N
-		{
-			_i := 0
-			if len(v.N) >= 64 {
-				_a1 := simd.BroadcastInt32s(0)
-				_lanes := _a1.Len()
-				for ; _i+_lanes <= len(v.N); _i += _lanes {
-					_v1 := simd.LoadInt32s(_sv_N[_i:])
-					_a1 = _a1.Add(_v1)
-				}
-				var _buf1 [16]int32
-				_a1.Store(_buf1[:])
-				for _, _x := range _buf1[:_lanes] {
-					s = s + _x
-				}
-			}
-			for i := _i; i < len(v.N); i++ {
-				s += v.N[i]
-			}
-		}
-	}
-	return s
-}
-
-func Mixed(dst *Vec, src []float32) {
-	_vcFloat32s5 := simd.BroadcastFloat32s(1)
-	if !_loopvecOverlap(dst.Values, src) && len(dst.Values) <= len(src) {
-		_sdst_Values := dst.Values
-		for _i := 0; _i < len(dst.Values); {
-			_v1, _n := simd.LoadFloat32sPart(src[_i:])
-			_v1.Add(_vcFloat32s5).StorePart(_sdst_Values[_i:])
-			_i += _n
-		}
-	} else {
-		for i := range dst.Values {
-			dst.Values[i] = src[i] + 1
-		}
-	}
-}
-
-func _loopvecOverlap[T any](a, b []T, window ...int) bool {
-	aLo, aHi, bLo, bHi := 0, len(a), 0, len(b)
-	if len(window) == 4 {
-		aLo, aHi, bLo, bHi = window[0], window[1], window[2], window[3]
-	}
-	if aLo >= aHi || bLo >= bHi {
-		return false
-	}
-	size := unsafe.Sizeof(a[0])
-	aBase := uintptr(unsafe.Pointer(unsafe.SliceData(a)))
-	bBase := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
-	aStart, aEnd := aBase+uintptr(aLo)*size, aBase+uintptr(aHi)*size
-	bStart, bEnd := bBase+uintptr(bLo)*size, bBase+uintptr(bHi)*size
-	return aStart < bEnd && bStart < aEnd
-}
--- ops_simd.go.tip.want --
 //go:build goexperiment.simd
 
 package test

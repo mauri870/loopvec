@@ -1,6 +1,8 @@
 module github.com/mauri870/loopvec
 
-go 1.27.4
+go 1.28
+
+toolchain go1.28rc1
 
 require (
 	github.com/pmezard/go-difflib v1.0.0

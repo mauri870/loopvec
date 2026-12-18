@@ -232,8 +232,8 @@ func NewPlan(l *Loop, opts Options) (*Plan, Reason) {
 // At 512 bits it fuses two of them on a signed element type into one VPTERNLOG, also
 // when a temporary holds the value in between. It then swaps the operands of an AndNot
 // (golang/go#82744), and the instruction does not assemble if it reads memory
-// (golang/go#82745), which the full loads of a reduction can lead to. go1.27.4 has
-// neither fix.
+// (golang/go#82745), which the full loads of a reduction can lead to. go1.28rc1 has
+// both fixes, so this refusal can be removed.
 func miscompiledLogic(elem types.Type, p *Plan) bool {
 	if basic := elem.Underlying().(*types.Basic); basic.Info()&types.IsInteger == 0 || basic.Info()&types.IsUnsigned != 0 {
 		return false

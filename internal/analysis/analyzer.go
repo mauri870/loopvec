@@ -34,10 +34,8 @@ func (o Options) Plan() loopir.Options {
 // parameter, are skipped too (see skipReason).
 //
 // When allowMethods is false, loops inside methods (functions with a receiver)
-// are skipped because GOEXPERIMENT=simd has a compiler bug with method bodies
-// in simd-tagged files (https://github.com/golang/go/issues/80657).
-// Pass allowMethods=true only when using a toolchain that has the fix
-// (Go 1.28+ / gotip with CL 839405).
+// are skipped. They were off by default because of a compiler crash on method
+// bodies in simd-tagged files (golang/go#80657), which go1.28rc1 has fixed.
 func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 	var plans []*loopir.Plan
 	for _, decl := range file.Decls {

@@ -37,7 +37,7 @@ var (
 	splitMode    = flag.Bool("split", false, "write simd variant to file_simd.go and add //go:build !goexperiment.simd to original")
 	diffMode     = flag.Bool("d", false, "display unified diff instead of rewritten source")
 	jsonMode     = flag.Bool("json", false, "print one JSON line per candidate loop (file, line, func, vectorized, reason) instead of rewriting")
-	allowMethods = flag.Bool("methods", false, "rewrite loops inside methods (requires Go 1.28+ / gotip CL 839405 to avoid compiler crash)")
+	allowMethods = flag.Bool("methods", false, "rewrite loops inside methods")
 	floatReassoc = flag.Bool("fp-reassoc", false, "rewrite floating-point sums and products by regrouping the additions, which can change the result in the last bits")
 	cpuProfile   = flag.String("cpuprofile", "", "write a CPU profile of the run to `file`")
 	memProfile   = flag.String("memprofile", "", "write a heap profile at the end of the run to `file`")

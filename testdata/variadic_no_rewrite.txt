@@ -1,9 +1,9 @@
-# On go1.27.4 the dispatcher the compiler generates for a function with a variadic
-# parameter passes the slice to the simd clone as one argument, and the build fails
-# with "cannot use opts (variable of type []string) as string value in argument to
-# Scale@simd0" (loopvec#37, golang/go#81880, fixed on tip). Loops in such
-# functions are left alone. Remove the rule, and this script, once the minimum
-# toolchain has the fix.
+# Before golang/go#81880 was fixed, the dispatcher the compiler generates for a
+# function with a variadic parameter passed the slice to the simd clone as one
+# argument, and the build failed with "cannot use opts (variable of type []string)
+# as string value in argument to Scale@simd0" (loopvec#37). Loops in such
+# functions are left alone. go1.28rc1 has the fix, so the rule, and this script,
+# can be removed.
 
 cp ops.go ops.go.orig
 loopvec -split .
@@ -18,7 +18,7 @@ exec go build .
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

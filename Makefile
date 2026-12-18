@@ -1,4 +1,4 @@
-export GOTOOLCHAIN ?= go1.27.4
+export GOTOOLCHAIN ?= go1.28rc1
 
 .DEFAULT_GOAL := build
 

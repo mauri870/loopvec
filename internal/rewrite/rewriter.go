@@ -178,7 +178,7 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 		return Result{}, fmt.Errorf("format error: %w\nsource:\n%s", err, result)
 	}
 
-	// Rename blank identifier parameters to avoid a gotip GOEXPERIMENT=simd
+	// Rename blank identifier parameters to avoid a GOEXPERIMENT=simd
 	// compiler bug where _ params in simd-using functions produce
 	// "cannot use _ as value or type".
 	formatted = fixBlankParams(fset, formatted, rewritten)
@@ -385,7 +385,8 @@ func ensureOverlapHelper(src []byte) []byte {
 }
 
 // fixBlankParams renames blank identifier (_) function parameters in src to
-// _p0, _p1, … to work around a gotip GOEXPERIMENT=simd compiler bug:
+// _p0, _p1, … to work around a GOEXPERIMENT=simd compiler bug
+// (golang/go#81844, fixed in go1.28rc1, so this can be removed):
 // blank params in functions that contain simd code cause the SIMD lowering
 // pass to emit "cannot use _ as value or type". Only the functions loopvec
 // rewrote, given by their funcDecls index in rewritten, are renamed: they

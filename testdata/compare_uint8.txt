@@ -1,7 +1,5 @@
-# An if on an ordered comparison of uint8 elements (<, <=, >, >=) needs the
-# Uint8s comparisons, which the release toolchain's simd does not have, so these
-# loops are left alone there. A development toolchain has them, and they compare
-# unsigned as Go does: the inputs on both sides of 127 and 128 would catch a
+# An if on an ordered comparison of uint8 elements (<, <=, >, >=) uses the
+# Uint8s comparisons, which compare unsigned as Go does: the inputs on both sides of 127 and 128 would catch a
 # signed comparison, and the letters an off-by-one at the edges of the ASCII
 # ranges. The loops are the shapes found in gorgonia/tensor (compare to 0 or 1,
 # min) and the standard library (ASCII case conversion in net and math/big).
@@ -11,13 +9,6 @@ exec go run ./testmain
 cmp stdout testmain/output
 
 cp ops.go ops.go.orig
-[!tip] loopvec -split .
-[!tip] ! stdout .
-[!tip] ! stderr .
-[!tip] ! exists ops_simd.go
-[!tip] cmp ops.go ops.go.orig
-[!tip] stop 'the release toolchain has no ordered uint8 comparison'
-
 loopvec -split .
 ! stdout .
 cmpenv stderr stderr.want
@@ -32,7 +23,7 @@ cmp stdout testmain/output
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

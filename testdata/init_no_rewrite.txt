@@ -1,4 +1,4 @@
-# A package may declare any number of functions named init, or _, and on go1.27.4
+# A package may declare any number of functions named init, or _, and on go1.28rc1
 # the compiler names the simd clone of each after the function, so two rewritten
 # loops made init@simd0 declared twice and the build failed (loopvec#36,
 # golang/go#84077, fixed on tip after go1.28rc1). Loops in them are left alone. Remove the rule,
@@ -18,7 +18,7 @@ exec go build .
 -- go.mod --
 module example.com/test
 
-go 1.27.4
+go 1.28
 -- ops.go --
 package test
 

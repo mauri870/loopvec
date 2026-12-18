@@ -24,11 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The pinned job uses the toolchain go.mod names. The tip job needs a Go to
+      # The pinned job uses the toolchain go.mod pins. The tip job needs a Go to
       # bootstrap gotip with, and then puts tip first on PATH.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # go.mod's toolchain directive; setup-go spells a release candidate
+          # its own way, and "go 1.28" alone does not name one.
+          go-version: '1.28.0-rc.1'
 
       - name: Find the current tip commit
         if: matrix.toolchain == 'tip'
