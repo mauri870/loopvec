@@ -18,7 +18,7 @@ gotip, "1.27.4" is the release toolchain loopvec is tested against.
 | [#82744](https://github.com/golang/go/issues/82744) `AndNot` fused into `VPTERNLOG` swaps its operands | closed, fixed on tip (CL 862026), wrong on 1.27.4 | results of `&^` together with another bitwise operation on signed integers, at 512 bits | not rewritten (`the compiler miscompiles these bitwise operations ...`) |
 | [#82745](https://github.com/golang/go/issues/82745) `VPTERNLOG` with a memory operand does not assemble | closed, fixed on tip (CL 865181), fails on 1.27.4 | reductions with several bitwise operations on signed integers | not rewritten, same reason |
 | [#81880](https://github.com/golang/go/issues/81880) the dispatcher drops `...` when it forwards a variadic parameter | closed, fixed on tip, fails on 1.27.4 | loops in functions with a variadic parameter | not rewritten, see `variadic_no_rewrite.txt` |
-| not filed: two functions named `init` or `_` each with a rewritten loop declare `init@simd0` twice | open on 1.27.4 and tip | loops in `init` and `_` | not rewritten, see `init_no_rewrite.txt` |
+| [#84077](https://github.com/golang/go/issues/84077) two `init` functions that use simd declare `init@simd0` twice | closed, fixed on tip (CL 874281), fails on 1.27.4 and go1.28rc1 | loops in `init` and `_` | not rewritten, see `init_no_rewrite.txt` |
 
 ## #80146: bounds checks in reduction tails
 
@@ -170,9 +170,11 @@ the compiler writes forwarded it without the `...`: `cannot use opts (variable o
 a function with a variadic parameter. The fix is on tip; once the minimum toolchain has
 it, remove the rule (`skipReason`) and `variadic_no_rewrite.txt`.
 
-## init and _: clones declared twice
+## #84077: clones of init and _ declared twice
 
 The clone of a function is named after it, with `@simd0` added. A package can have any
-number of functions named `init` or `_`, so two rewritten loops in them give
-`init@simd0 redeclared in this block`. It happens on 1.27.4 and on tip. loopvec does not
-rewrite loops in these functions. A loop in `init` runs once, so little is lost.
+number of functions named `init` or `_`, so two rewritten loops in them gave
+`init@simd0 redeclared in this block`. Tip is fixed for both, `init` by CL 874281, which
+is not in go1.28rc1. On 1.27.4 both fail, so loopvec does not rewrite loops in these functions. A loop in
+`init` runs once, so little is lost. Once the minimum toolchain has the fix, remove the
+rule (`skipReason`) and `init_no_rewrite.txt`.
