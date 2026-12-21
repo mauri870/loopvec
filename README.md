@@ -37,6 +37,7 @@ operations that lower to **AVX-512/AVX2/NEON** depending on the target CPU:
 | `for i := range dst { dst[i] = a[i]*b[i] + c[i]*k + (k*m - a[i]) }` | expressions of any depth |
 | `for i := range dst { dst[i] = k }` | fill from a variable or constant |
 | `for i := range a { sum += a[i] * b[i] }` | integer reduction (`+ * & \| ^ min max`); float sum and product with `-fp-reassoc` |
+| `for _, v := range a { if v > m { m = v } }` | integer min or max written as an `if`, the same as `m = max(m, v)` |
 | `for i := 0; i < len(s); i++ { ... }` | three-clause for (all body shapes above) |
 | `for i := len(s) - 1; i >= 0; i-- { ... }` | reverse three-clause for (rewritten to run forward) |
 | `for i := 0; i < n; i++ { ... }`, `for i := range n { ... }` | explicit int limit; slices are length-checked first |

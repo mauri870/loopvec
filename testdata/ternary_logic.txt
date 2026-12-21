@@ -486,7 +486,9 @@ func MinFold(a, b, c []int16) int16 {
 				var _buf1 [32]int16
 				_a1.Store(_buf1[:])
 				for _, _x := range _buf1[:_lanes] {
-					m = min(m, _x)
+					if _x < m {
+						m = _x
+					}
 				}
 			}
 			for i := _i; i < len(a); i++ {

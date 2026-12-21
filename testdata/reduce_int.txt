@@ -193,7 +193,9 @@ func Min(a []int32) int32 {
 			var _buf1 [16]int32
 			_a1.Store(_buf1[:])
 			for _, _x := range _buf1[:_lanes] {
-				m = min(m, _x)
+				if _x < m {
+					m = _x
+				}
 			}
 		}
 		for i := _i; i < len(a); i++ {
@@ -217,7 +219,9 @@ func Max(a []int8) int8 {
 			var _buf1 [64]int8
 			_a1.Store(_buf1[:])
 			for _, _x := range _buf1[:_lanes] {
-				m = max(m, _x)
+				if _x > m {
+					m = _x
+				}
 			}
 		}
 		for i := _i; i < len(a); i++ {

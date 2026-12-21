@@ -1,0 +1,107 @@
+# An if that is not exactly a minimum or maximum, or whose accumulator the loop
+# uses elsewhere, stays scalar. An accumulator assigned inside an if changes while
+# the loop runs, so it is not an invariant to broadcast before the loop, and a
+# limit assigned there is not loop-invariant. Floats differ from min and max on
+# NaN and -0.
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+! stderr .
+! exists ops_simd.go
+cmp ops.go ops.go.orig
+
+loopvec -json .
+cmpenv stdout stdout.want
+
+-- go.mod --
+module example.com/test
+
+go 1.28
+-- ops.go --
+package test
+
+func ReadElsewhere(dst, a []int32) (m int32) {
+	for i := range dst {
+		dst[i] = a[i] - m
+		if a[i] > m {
+			m = a[i]
+		}
+	}
+	return m
+}
+
+func LimitAssigned(a []int) (m int) {
+	m = 1
+	for i := 0; i < m; i++ {
+		if a[i] > m {
+			m = a[i]
+		}
+	}
+	return m
+}
+
+func OtherValue(a, b []int32) (m int32) {
+	for i := range a {
+		if a[i] > m {
+			m = b[i]
+		}
+	}
+	return m
+}
+
+func WithIndex(a []int32) (m int32, at int) {
+	for i, v := range a {
+		if v > m {
+			m = v
+			at = i
+		}
+	}
+	return m, at
+}
+
+func WithElse(a []int32) (m int32) {
+	for _, v := range a {
+		if v > m {
+			m = v
+		} else {
+			m = 0
+		}
+	}
+	return m
+}
+
+func ThenAssigned(a, b []int32) {
+	var m int32
+	for i := range a {
+		if a[i] > m {
+			m = a[i]
+		}
+		m = b[i]
+		b[i] = m
+	}
+}
+
+func NotEqual(a []int32) (m int32) {
+	for _, v := range a {
+		if v != m {
+			m = v
+		}
+	}
+	return m
+}
+
+func Float(a []float32) (m float32) {
+	for _, v := range a {
+		if v > m {
+			m = v
+		}
+	}
+	return m
+}
+-- stdout.want --
+{"file":"$WORK/ops.go","line":4,"func":"ReadElsewhere","vectorized":false,"reason":"operand is not a same-index slice, range value, or plain scalar","stage":"lower"}
+{"file":"$WORK/ops.go","line":15,"func":"LimitAssigned","vectorized":false,"reason":"loop limit is not a loop-invariant integer expression","stage":"lower"}
+{"file":"$WORK/ops.go","line":24,"func":"OtherValue","vectorized":false,"reason":"operand is not a same-index slice, range value, or plain scalar","stage":"lower"}
+{"file":"$WORK/ops.go","line":55,"func":"ThenAssigned","vectorized":false,"reason":"loop body is not a sequence of indexed assignments","stage":"lower"}
+{"file":"$WORK/ops.go","line":74,"func":"Float","vectorized":false,"reason":"float min and max differ from Go's on some architectures (NaN and signed zero)","stage":"plan"}

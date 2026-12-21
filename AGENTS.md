@@ -142,7 +142,7 @@ safety argument stays structural:
   be written before it is read, and a local declared outside the loop must have
   no use outside it and not be a named result (`deadOutsideLoop`). Any local the body assigns is never treated as
   loop-invariant. A fold into a local declared before the loop (`acc op= x`, `acc = acc op x`,
-  `acc = min(acc, x)`) is a `Reduce`, and the accumulator may not appear anywhere
+  `acc = min(acc, x)`, or `if x > acc { acc = x }`) is a `Reduce`, and the accumulator may not appear anywhere
   else in the loop; the emitter runs it with full-width loads, since a partial
   load zero-pads and zero is the identity only for some operators. A float sum or
   product is a `Reduce` only with `-fp-reassoc` (`loopir.Options.FloatReassoc`),
@@ -164,7 +164,7 @@ emitted code (`names.go`): an identifier in the function that begins with an
 underscore, as every name loopvec adds does, or a name the emitted code uses (`len`,
 `simd`, an element type, ...) that is declared again around the loop or, for a
 reduction, by its header. When the emitter starts using another predeclared name,
-add it to `emittedNames`. Widening what lowering builds changes which packages `loopvec-toolexec` rewrites in a
+add it to `emittedNames` (`min` and `max` are checked only where the code calls them, see `UsesMinMax`). Widening what lowering builds changes which packages `loopvec-toolexec` rewrites in a
 whole-program build (it skips `crypto`, and rewrites nothing when the build tests
 a package simd depends on, because the wrapper cannot yet rewrite a test variant
 of one). Before widening, run the old and new binaries with `-json` over the
