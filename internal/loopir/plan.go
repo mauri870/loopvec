@@ -1,6 +1,9 @@
 package loopir
 
-import "go/types"
+import (
+	"go/types"
+	"strconv"
+)
 
 // maxSlices is the most distinct slices a loop may touch. Each stored slice is
 // checked at run time against every other slice in the loop, so the number of
@@ -75,6 +78,17 @@ type Plan struct {
 	// check: every pair where at least one is stored, since two slice variables
 	// may share memory at an offset.
 	Overlaps [][2]*Ref
+}
+
+// UsesMinMax reports whether the rewritten code calls the builtins min and max,
+// which only the overlap check of a slice read at a variable offset does.
+func (p *Plan) UsesMinMax() bool {
+	for _, access := range p.Checked {
+		if _, err := strconv.Atoi(access.Off); access.Off != "" && err != nil {
+			return len(p.Overlaps) > 0
+		}
+	}
+	return false
 }
 
 // Hoist declares Name as a copy of the slice expression Src.

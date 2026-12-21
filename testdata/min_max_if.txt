@@ -1,0 +1,356 @@
+# A minimum or maximum written as an if folds into an accumulator like
+# m = max(m, x) does: with any of <, <=, > and >=, the accumulator on either side,
+# and beside a store or another fold. The accumulator may be named after the
+# builtin, which the rewritten code therefore does not call. The inputs have the
+# extremes in the vector body and in the tail.
+
+# The scalar program is the reference behavior.
+exec go run ./testmain
+cp stdout scalar.out
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+cmpenv stderr stderr.want
+cmp ops_simd.go ops_simd.go.want
+cmp ops.go ops.go.guarded
+
+# The simd build must behave identically.
+env GOEXPERIMENT=simd
+exec go run ./testmain
+cmp stdout scalar.out
+
+-- go.mod --
+module example.com/test
+
+go 1.28
+-- ops.go --
+package test
+
+func Max(a []int32) int32 {
+	max := int32(-1 << 31)
+	for _, v := range a {
+		if v > max {
+			max = v
+		}
+	}
+	return max
+}
+
+func Min(a []uint8) uint8 {
+	min := uint8(255)
+	for i := range a {
+		if min >= a[i] {
+			min = a[i]
+		}
+	}
+	return min
+}
+
+func MaxInt8(a []int8) (m int8) {
+	for i := len(a) - 1; i >= 0; i-- {
+		if m <= a[i] {
+			m = a[i]
+		}
+	}
+	return m
+}
+
+func SpreadAndSum(a, b []int16) (low, sum int16) {
+	low = 1<<15 - 1
+	for i := range a {
+		if a[i]-b[i] < low {
+			low = a[i] - b[i]
+		}
+		sum += a[i]
+	}
+	return low, sum
+}
+
+func StoreAndMax(dst, a []uint32) uint32 {
+	var m uint32
+	for i := range dst {
+		dst[i] = a[i] + 1
+		if a[i] > m {
+			m = a[i]
+		}
+	}
+	return m
+}
+-- testmain/main.go --
+package main
+
+import (
+	"fmt"
+
+	"example.com/test"
+)
+
+func main() {
+	for _, n := range []int{0, 1, 7, 33, 64, 255, 256, 257, 1000} {
+		for _, at := range []int{0, n / 2, n - 1} {
+			a32, a8, s8 := make([]int32, n), make([]uint8, n), make([]int8, n)
+			a16, b16 := make([]int16, n), make([]int16, n)
+			u, dst := make([]uint32, n), make([]uint32, n)
+			for i := range n {
+				x := i*i%201 - 100
+				a32[i], a8[i], s8[i] = int32(x), uint8(x+101), int8(x)
+				a16[i], b16[i] = int16(x), int16(i%13)
+				u[i] = uint32(x + 100)
+			}
+			if at >= 0 && at < n {
+				a32[at], a8[at], s8[at], a16[at], u[at] = 1<<31-1, 0, 127, -1<<14, 1<<32-2
+			}
+			low, sum := test.SpreadAndSum(a16, b16)
+			fmt.Println(n, at, test.Max(a32), test.Min(a8), test.MaxInt8(s8), low, sum, test.StoreAndMax(dst, u), dst)
+		}
+	}
+}
+-- stderr.want --
+loopvec: rewrote 5 loop(s) in $WORK/ops.go
+-- ops_simd.go.want --
+//go:build goexperiment.simd
+
+package test
+
+import (
+	"simd"
+	"unsafe"
+)
+
+func Max(a []int32) int32 {
+	max := int32(-1 << 31)
+	{
+		_i := 0
+		if len(a) >= 64 {
+			_a1 := simd.BroadcastInt32s(-2147483648)
+			_lanes := _a1.Len()
+			for ; _i+_lanes <= len(a); _i += _lanes {
+				_v1 := simd.LoadInt32s(a[_i:])
+				_a1 = _a1.Max(_v1)
+			}
+			var _buf1 [16]int32
+			_a1.Store(_buf1[:])
+			for _, _x := range _buf1[:_lanes] {
+				if _x > max {
+					max = _x
+				}
+			}
+		}
+		for _k := _i; _k < len(a); _k++ {
+			v := a[_k]
+			if v > max {
+				max = v
+			}
+		}
+	}
+	return max
+}
+
+func Min(a []uint8) uint8 {
+	min := uint8(255)
+	{
+		_i := 0
+		if len(a) >= 256 {
+			_a1 := simd.BroadcastUint8s(255)
+			_lanes := _a1.Len()
+			for ; _i+_lanes <= len(a); _i += _lanes {
+				_v1 := simd.LoadUint8s(a[_i:])
+				_a1 = _a1.Min(_v1)
+			}
+			var _buf1 [64]uint8
+			_a1.Store(_buf1[:])
+			for _, _x := range _buf1[:_lanes] {
+				if _x < min {
+					min = _x
+				}
+			}
+		}
+		for i := _i; i < len(a); i++ {
+			if min >= a[i] {
+				min = a[i]
+			}
+		}
+	}
+	return min
+}
+
+func MaxInt8(a []int8) (m int8) {
+	{
+		_i := 0
+		if len(a) >= 256 {
+			_a1 := simd.BroadcastInt8s(-128)
+			_lanes := _a1.Len()
+			for ; _i+_lanes <= len(a); _i += _lanes {
+				_v1 := simd.LoadInt8s(a[_i:])
+				_a1 = _a1.Max(_v1)
+			}
+			var _buf1 [64]int8
+			_a1.Store(_buf1[:])
+			for _, _x := range _buf1[:_lanes] {
+				if _x > m {
+					m = _x
+				}
+			}
+		}
+		for i := _i; i < len(a); i++ {
+			if m <= a[i] {
+				m = a[i]
+			}
+		}
+	}
+	return m
+}
+
+func SpreadAndSum(a, b []int16) (low, sum int16) {
+	low = 1<<15 - 1
+	if len(a) <= len(b) {
+		{
+			_i := 0
+			if len(a) >= 128 {
+				_a1 := simd.BroadcastInt16s(32767)
+				_a2 := simd.BroadcastInt16s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= len(a); _i += _lanes {
+					_v1 := simd.LoadInt16s(a[_i:])
+					_v2 := simd.LoadInt16s(b[_i:])
+					_a1 = _a1.Min(_v1.Sub(_v2))
+					_a2 = _a2.Add(_v1)
+				}
+				var _buf1 [32]int16
+				_a1.Store(_buf1[:])
+				for _, _x := range _buf1[:_lanes] {
+					if _x < low {
+						low = _x
+					}
+				}
+				sum = sum + _a2.ReduceSum()
+			}
+			for i := _i; i < len(a); i++ {
+				if a[i]-b[i] < low {
+					low = a[i] - b[i]
+				}
+				sum += a[i]
+			}
+		}
+	} else {
+		for i := range a {
+			if a[i]-b[i] < low {
+				low = a[i] - b[i]
+			}
+			sum += a[i]
+		}
+	}
+	return low, sum
+}
+
+func StoreAndMax(dst, a []uint32) uint32 {
+	var m uint32
+	_vcUint32s4_1 := simd.BroadcastUint32s(1)
+	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
+		{
+			_i := 0
+			if len(dst) >= 64 {
+				_a1 := simd.BroadcastUint32s(0)
+				_lanes := _a1.Len()
+				for ; _i+_lanes <= len(dst); _i += _lanes {
+					_v1 := simd.LoadUint32s(a[_i:])
+					_v1.Add(_vcUint32s4_1).Store(dst[_i:])
+					_a1 = _a1.Max(_v1)
+				}
+				var _buf1 [16]uint32
+				_a1.Store(_buf1[:])
+				for _, _x := range _buf1[:_lanes] {
+					if _x > m {
+						m = _x
+					}
+				}
+			}
+			for i := _i; i < len(dst); i++ {
+				dst[i] = a[i] + 1
+				if a[i] > m {
+					m = a[i]
+				}
+			}
+		}
+	} else {
+		for i := range dst {
+			dst[i] = a[i] + 1
+			if a[i] > m {
+				m = a[i]
+			}
+		}
+	}
+	return m
+}
+
+func _loopvecOverlap[T any](a, b []T, window ...int) bool {
+	aLo, aHi, bLo, bHi := 0, len(a), 0, len(b)
+	if len(window) == 4 {
+		aLo, aHi, bLo, bHi = window[0], window[1], window[2], window[3]
+	}
+	if aLo >= aHi || bLo >= bHi {
+		return false
+	}
+	size := unsafe.Sizeof(a[0])
+	aBase := uintptr(unsafe.Pointer(unsafe.SliceData(a)))
+	bBase := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
+	aStart, aEnd := aBase+uintptr(aLo)*size, aBase+uintptr(aHi)*size
+	bStart, bEnd := bBase+uintptr(bLo)*size, bBase+uintptr(bHi)*size
+	return aStart < bEnd && bStart < aEnd
+}
+-- ops.go.guarded --
+//go:build !goexperiment.simd
+
+package test
+
+func Max(a []int32) int32 {
+	max := int32(-1 << 31)
+	for _, v := range a {
+		if v > max {
+			max = v
+		}
+	}
+	return max
+}
+
+func Min(a []uint8) uint8 {
+	min := uint8(255)
+	for i := range a {
+		if min >= a[i] {
+			min = a[i]
+		}
+	}
+	return min
+}
+
+func MaxInt8(a []int8) (m int8) {
+	for i := len(a) - 1; i >= 0; i-- {
+		if m <= a[i] {
+			m = a[i]
+		}
+	}
+	return m
+}
+
+func SpreadAndSum(a, b []int16) (low, sum int16) {
+	low = 1<<15 - 1
+	for i := range a {
+		if a[i]-b[i] < low {
+			low = a[i] - b[i]
+		}
+		sum += a[i]
+	}
+	return low, sum
+}
+
+func StoreAndMax(dst, a []uint32) uint32 {
+	var m uint32
+	for i := range dst {
+		dst[i] = a[i] + 1
+		if a[i] > m {
+			m = a[i]
+		}
+	}
+	return m
+}

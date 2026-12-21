@@ -135,7 +135,7 @@ func main() {
 [-16 -15 -12 -7 0 9 20 -8 7 24 2 23 5 -11 16 4 -6 -14 21 17 15 15 17 21 -14 -6 4 16 -11 5 23 2 24 7 -8 20 9 0 -7 -12 -15 -16 -15 -12 -7 0 9 20 -8 7 24 2 23 5 -11 16 4 -6 -14 21 17 15 15 17 21 -14 -6 4 16 -11 5 23 2 24 7 -8 20 9 0 -7 -12 -15 -16 -15 -12 -7 0 9 20 -8 7 24 2 23 5 -11 16 4 -6 -14]
 [-15 -14 -11 -6 1 10 21 -7 8 25 3 24 6 -10 17 5 -5 -13 22 18 16 16 18 22 -13 -5 5 17 -10 6 24 3 25 8 -7 21 10 1 -6 -11 -14 -15 -14 -11 -6 1 10 21 -7 8 25 3 24 6 -10 17 5 -5 -13 22 18 16 16 18 22 -13 -5 5 17 -10 6 24 3 25 8 -7 21 10 1 -6 -11 -14 -15 -14 -11 -6 1 10 21 -7 8 25 3 24 6 -10 17 5 -5 -13]
 -- stderr.want --
-loopvec: rewrote 6 loop(s) in $WORK/ops.go
+loopvec: rewrote 7 loop(s) in $WORK/ops.go
 -- ops_simd.go.want --
 //go:build goexperiment.simd
 
@@ -175,20 +175,39 @@ func MaxAfterLoop(dst, a []int32) int32 {
 		}
 	}
 	max := int32(0)
-	for _, v := range dst {
-		if v > max {
-			max = v
+	{
+		_i := 0
+		if len(dst) >= 64 {
+			_a1 := simd.BroadcastInt32s(-2147483648)
+			_lanes := _a1.Len()
+			for ; _i+_lanes <= len(dst); _i += _lanes {
+				_v1 := simd.LoadInt32s(dst[_i:])
+				_a1 = _a1.Max(_v1)
+			}
+			var _buf1 [16]int32
+			_a1.Store(_buf1[:])
+			for _, _x := range _buf1[:_lanes] {
+				if _x > max {
+					max = _x
+				}
+			}
+		}
+		for _k := _i; _k < len(dst); _k++ {
+			v := dst[_k]
+			if v > max {
+				max = v
+			}
 		}
 	}
 	return max
 }
 
 func RangeN(dst, a []int32, n int) {
-	_vcInt32s2 := simd.BroadcastInt32s(2)
+	_vcInt32s3 := simd.BroadcastInt32s(2)
 	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
-			_v1.Add(_vcInt32s2).StorePart(dst[_i:n])
+			_v1.Add(_vcInt32s3).StorePart(dst[_i:n])
 			_i += _n
 		}
 	} else {
@@ -199,11 +218,11 @@ func RangeN(dst, a []int32, n int) {
 }
 
 func DownN(dst, a []int32, n int) {
-	_vcInt32s3 := simd.BroadcastInt32s(3)
+	_vcInt32s4 := simd.BroadcastInt32s(3)
 	if !_loopvecOverlap(dst, a, 0, n, 0, n) && n > 0 && n <= len(dst) && n <= len(a) {
 		for _i := 0; _i < n; {
 			_v1, _n := simd.LoadInt32sPart(a[_i:n])
-			_v1.Add(_vcInt32s3).StorePart(dst[_i:n])
+			_v1.Add(_vcInt32s4).StorePart(dst[_i:n])
 			_i += _n
 		}
 	} else {
@@ -214,11 +233,11 @@ func DownN(dst, a []int32, n int) {
 }
 
 func IndexLen(dst, a []int32) {
-	_vcInt32s4 := simd.BroadcastInt32s(4)
+	_vcInt32s5 := simd.BroadcastInt32s(4)
 	if !_loopvecOverlap(dst, a) && len(dst) <= len(a) {
 		for _i := 0; _i < len(dst); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:])
-			_v1.Add(_vcInt32s4).StorePart(dst[_i:])
+			_v1.Add(_vcInt32s5).StorePart(dst[_i:])
 			_i += _n
 		}
 	} else {
@@ -229,11 +248,11 @@ func IndexLen(dst, a []int32) {
 }
 
 func ValueNamedSlice(dst, a []int32) {
-	_vcInt32s5 := simd.BroadcastInt32s(5)
+	_vcInt32s6 := simd.BroadcastInt32s(5)
 	if !_loopvecOverlap(dst, a, 0, len(a), 0, len(a)) && len(a) <= len(dst) {
 		for _i := 0; _i < len(a); {
 			_v1, _n := simd.LoadInt32sPart(a[_i:len(a)])
-			_v1.Add(_vcInt32s5).StorePart(dst[_i:len(a)])
+			_v1.Add(_vcInt32s6).StorePart(dst[_i:len(a)])
 			_i += _n
 		}
 	} else {

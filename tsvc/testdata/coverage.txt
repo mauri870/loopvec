@@ -59,13 +59,13 @@ s2102	vectorize	no	destination is not a simple, same-index slice element
 s311	vectorize	yes
 s312	vectorize	yes
 s313	vectorize	yes
-s314	vectorize	no	if is not a select between assignments to one element
+s314	vectorize	no	float min and max differ from Go's on some architectures (NaN and signed zero)
 s315	vectorize	no	if is not a select between assignments to one element
-s316	vectorize	no	if is not a select between assignments to one element
+s316	vectorize	no	float min and max differ from Go's on some architectures (NaN and signed zero)
 s317	vectorize	no	not recognized
 s319	vectorize	no	loop body is not a sequence of indexed assignments
 s3111	vectorize	no	if is not a select between assignments to one element
-s3113	vectorize	no	if is not a select between assignments to one element
+s3113	vectorize	no	float min and max differ from Go's on some architectures (NaN and signed zero)
 s331	vectorize	no	not recognized
 s351	vectorize	no	loop step is not i++ (or i-- when counting down)
 s1351	vectorize	no	range clause is not i := range s, i, v := range s, or i := range n

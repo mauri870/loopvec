@@ -92,8 +92,8 @@ var helperNames = []string{"any", "bool", "false", "int", "uintptr"}
 // something other than those packages. scope is the innermost scope containing
 // pos, or nil when the type information has no scopes, which counts as shadowed.
 // The names only the overlap helper uses matter at package level, where it is
-// declared.
-func ShadowsEmittedName(scope *types.Scope, pos token.Pos) bool {
+// declared. min and max are only looked at when the code calls them (usesMinMax).
+func ShadowsEmittedName(scope *types.Scope, pos token.Pos, usesMinMax bool) bool {
 	if scope == nil {
 		return true
 	}
@@ -107,6 +107,9 @@ func ShadowsEmittedName(scope *types.Scope, pos token.Pos) bool {
 		}
 	}
 	for _, name := range emittedNames {
+		if !usesMinMax && (name == "min" || name == "max") {
+			continue
+		}
 		_, obj := scope.LookupParent(name, pos)
 		switch name {
 		case "simd", "unsafe":

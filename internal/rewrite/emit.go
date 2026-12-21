@@ -304,11 +304,11 @@ func (e *emitter) fullLoop() (string, error) {
 		}
 		name := fold.Acc.Name()
 		if fold.Sum {
-			fmt.Fprintf(&b, "%s = %s\n", name, combine(fold.Op, name, first+".ReduceSum()"))
+			fmt.Fprintf(&b, "%s\n", combine(fold.Op, name, first+".ReduceSum()"))
 			continue
 		}
 		fmt.Fprintf(&b, "var _buf%d [%d]%s\n%s.Store(_buf%[1]d[:])\n", n+1, loopir.MaxLanes(fold.Acc.Type()), fold.Acc.Type(), first)
-		fmt.Fprintf(&b, "for _, _x := range _buf%d[:_lanes] {\n%s = %s\n}\n", n+1, name, combine(fold.Op, name, "_x"))
+		fmt.Fprintf(&b, "for _, _x := range _buf%d[:_lanes] {\n%s\n}\n", n+1, combine(fold.Op, name, "_x"))
 	}
 	b.WriteString("}\n")
 
@@ -393,15 +393,17 @@ func identity(t types.Type, op loopir.Op) string {
 	return "0"
 }
 
-// combine is the scalar expression that folds x into acc with op.
+// combine is the scalar statement that folds x into acc with op. A minimum or
+// maximum is a comparison rather than a call to min or max: the accumulator is
+// often named after the builtin.
 func combine(op loopir.Op, acc, x string) string {
 	switch op {
 	case loopir.OpMin:
-		return "min(" + acc + ", " + x + ")"
+		return fmt.Sprintf("if %[2]s < %[1]s {\n%[1]s = %[2]s\n}", acc, x)
 	case loopir.OpMax:
-		return "max(" + acc + ", " + x + ")"
+		return fmt.Sprintf("if %[2]s > %[1]s {\n%[1]s = %[2]s\n}", acc, x)
 	}
-	return acc + " " + map[loopir.Op]string{
+	return acc + " = " + acc + " " + map[loopir.Op]string{
 		loopir.OpAdd: "+", loopir.OpMul: "*", loopir.OpAnd: "&", loopir.OpOr: "|", loopir.OpXor: "^",
 	}[op] + " " + x
 }

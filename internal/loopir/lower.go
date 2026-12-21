@@ -424,15 +424,15 @@ func NamedResults(fn *ast.FuncDecl, info *types.Info) map[types.Object]bool {
 	return results
 }
 
-// assignedIn returns the variables the top-level assignments of block write. They
-// change while the loop runs, so none of them is loop-invariant: not a start, a
-// limit, or an operand.
+// assignedIn returns the variables the assignments of block write, those inside an
+// if included. They change while the loop runs, so none of them is loop-invariant:
+// not a start, a limit, or an operand.
 func (l *lowerer) assignedIn(block *ast.BlockStmt) map[types.Object]bool {
 	assigned := map[types.Object]bool{}
-	for _, stmt := range block.List {
-		assign, ok := stmt.(*ast.AssignStmt)
+	ast.Inspect(block, func(n ast.Node) bool {
+		assign, ok := n.(*ast.AssignStmt)
 		if !ok {
-			continue
+			return true
 		}
 		for _, lhs := range assign.Lhs {
 			if id, ok := ast.Unparen(lhs).(*ast.Ident); ok {
@@ -443,7 +443,8 @@ func (l *lowerer) assignedIn(block *ast.BlockStmt) map[types.Object]bool {
 				}
 			}
 		}
-	}
+		return true
+	})
 	return assigned
 }
 
@@ -458,6 +459,14 @@ func (l *lowerer) body(node ast.Stmt, block *ast.BlockStmt, trip Trip, step int6
 	body := make([]Stmt, 0, len(block.List))
 	for _, stmt := range block.List {
 		if ifStmt, ok := stmt.(*ast.IfStmt); ok {
+			reduce, isReduce, reason := l.ifReduce(ifStmt)
+			if reason != "" {
+				return nil, reason
+			}
+			if isReduce {
+				body = append(body, reduce)
+				continue
+			}
 			lowered, reason := l.ifStmt(ifStmt)
 			if reason != "" {
 				return nil, reason
@@ -633,8 +642,8 @@ func (l *lowerer) reduce(assign *ast.AssignStmt, id *ast.Ident) (r Reduce, isRed
 	if assign.Tok == token.DEFINE {
 		return Reduce{}, false, ""
 	}
-	v, ok := l.info.Uses[id].(*types.Var)
-	if !ok || v.IsField() || v.Pos() >= l.node.Pos() || v.Pkg() == nil || v.Parent() == v.Pkg().Scope() {
+	v, ok := l.outerLocal(id)
+	if !ok {
 		return Reduce{}, false, ""
 	}
 
@@ -654,7 +663,25 @@ func (l *lowerer) reduce(assign *ast.AssignStmt, id *ast.Ident) (r Reduce, isRed
 		}
 	}
 
-	if l.reduced[v] || l.temps[v] != nil {
+	if l.temps[v] != nil {
+		return Reduce{}, false, ReasonUnsupportedBody
+	}
+	return l.accumulate(v, op, operand)
+}
+
+// outerLocal is the variable id names when it is a local declared before the
+// loop, which is what a reduction can fold into.
+func (l *lowerer) outerLocal(id *ast.Ident) (*types.Var, bool) {
+	v, ok := l.info.Uses[id].(*types.Var)
+	if !ok || v.IsField() || v.Pos() >= l.node.Pos() || v.Pkg() == nil || v.Parent() == v.Pkg().Scope() {
+		return nil, false
+	}
+	return v, true
+}
+
+// accumulate is the Reduce that folds operand into v with op.
+func (l *lowerer) accumulate(v *types.Var, op Op, operand ast.Expr) (Reduce, bool, Reason) {
+	if l.reduced[v] {
 		return Reduce{}, false, ReasonUnsupportedBody
 	}
 	if SimdType(v.Type()) == "" {
@@ -666,6 +693,66 @@ func (l *lowerer) reduce(assign *ast.AssignStmt, id *ast.Ident) (r Reduce, isRed
 	}
 	l.reduced[v] = true
 	return Reduce{Acc: v, Op: op, Val: val}, true, ""
+}
+
+// ifReduce lowers a minimum or maximum written as an if, such as
+// if x > m { m = x }, to the same Reduce as m = max(m, x). The comparison may be
+// <, <=, > or >=, with m on either side, and x is the same expression in the
+// condition and in the assignment. isReduce is false for any other if, and for one
+// that updates a temporary (t = x; if t < lo { t = lo }), which is a select.
+//
+// For integers the two forms give the same result. Floats differ, on NaN and -0,
+// and are left to the plan stage to reject along with min and max.
+func (l *lowerer) ifReduce(s *ast.IfStmt) (r Reduce, isReduce bool, reason Reason) {
+	if s.Init != nil || s.Else != nil || len(s.Body.List) != 1 {
+		return Reduce{}, false, ""
+	}
+	assign, ok := s.Body.List[0].(*ast.AssignStmt)
+	if !ok || assign.Tok != token.ASSIGN || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+		return Reduce{}, false, ""
+	}
+	id, ok := ast.Unparen(assign.Lhs[0]).(*ast.Ident)
+	if !ok {
+		return Reduce{}, false, ""
+	}
+	v, ok := l.outerLocal(id)
+	if !ok || l.temps[v] != nil {
+		return Reduce{}, false, ""
+	}
+	cond, ok := ast.Unparen(s.Cond).(*ast.BinaryExpr)
+	if !ok {
+		return Reduce{}, false, ""
+	}
+	// greater is set when the condition holds for a left side above the right one.
+	var greater bool
+	switch cond.Op {
+	case token.GTR, token.GEQ:
+		greater = true
+	case token.LSS, token.LEQ:
+	default:
+		return Reduce{}, false, ""
+	}
+	isAcc := func(e ast.Expr) bool {
+		id, ok := ast.Unparen(e).(*ast.Ident)
+		return ok && l.info.Uses[id] == v
+	}
+	var operand ast.Expr
+	switch {
+	case isAcc(cond.Y):
+		operand = cond.X
+	case isAcc(cond.X):
+		operand, greater = cond.Y, !greater
+	default:
+		return Reduce{}, false, ""
+	}
+	if types.ExprString(ast.Unparen(operand)) != types.ExprString(ast.Unparen(assign.Rhs[0])) {
+		return Reduce{}, false, ""
+	}
+	op := OpMin
+	if greater {
+		op = OpMax
+	}
+	return l.accumulate(v, op, assign.Rhs[0])
 }
 
 // fold matches acc op x, x op acc, min(acc, x), and max(acc, x) for a
@@ -730,7 +817,7 @@ func (l *lowerer) let(assign *ast.AssignStmt, id *ast.Ident) (Let, Reason) {
 		return Let{}, ReasonUnsupportedBody
 	}
 	v, ok := obj.(*types.Var)
-	if !ok || obj == l.iv || obj == l.valueVar || l.temps[obj] != nil {
+	if !ok || obj == l.iv || obj == l.valueVar || l.temps[obj] != nil || l.reduced[obj] {
 		return Let{}, ReasonUnsupportedBody
 	}
 	if assign.Tok == token.ASSIGN && !l.deadOutsideLoop(v) {
@@ -826,15 +913,18 @@ func loadKeys(v Value) map[loadKey]bool {
 // ifStmt lowers an if statement: a Let when its branches assign a temporary, a
 // Store when they store an element.
 func (l *lowerer) ifStmt(s *ast.IfStmt) (Stmt, Reason) {
-	if len(s.Body.List) == 1 {
-		if assign, ok := s.Body.List[0].(*ast.AssignStmt); ok && len(assign.Lhs) == 1 {
-			if _, isIdent := ast.Unparen(assign.Lhs[0]).(*ast.Ident); isIdent {
-				let, reason := l.ifLet(s)
-				if reason != "" {
-					return nil, reason
-				}
-				return let, ""
+	// A select has one assignment per branch. Say so before looking at the
+	// condition, which may read a variable a longer body assigns.
+	if len(s.Body.List) != 1 {
+		return nil, ReasonUnsupportedIf
+	}
+	if assign, ok := s.Body.List[0].(*ast.AssignStmt); ok && len(assign.Lhs) == 1 {
+		if _, isIdent := ast.Unparen(assign.Lhs[0]).(*ast.Ident); isIdent {
+			let, reason := l.ifLet(s)
+			if reason != "" {
+				return nil, reason
 			}
+			return let, ""
 		}
 	}
 	store, reason := l.ifStore(s)
