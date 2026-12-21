@@ -63,8 +63,8 @@ which is faster than a vector loop.
 **Search loops**, whose body is only `if`s that `return` or `break`, are not
 run in vectors. A vector loop skips the chunks where no element meets a
 condition, and the original statements run from the first chunk that has one. It
-may therefore read up to a vector past the exit, within the slice, which the race
-detector does not see but another goroutine writing there would make a race.
+may therefore read up to a vector past the exit, within the slice, which is a
+data race if another goroutine is writing those elements.
 Slices shorter than 64 elements run the original loop. On a Ryzen 9 9950X3D, a
 byte search over 1024 elements with no match goes from 199 ns to 9 ns, while one
 that matches at index 5 goes from 1 ns to 3.6 ns.
