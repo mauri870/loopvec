@@ -7,20 +7,28 @@ on:
     branches: [master]
 
 jobs:
+  # "test" is loopvec's own suite; "std" runs the standard library's tests against
+  # the code loopvec rewrites in it. They run side by side, and the first to fail
+  # cancels the other.
   test:
-    name: test (${{ matrix.toolchain }})
+    name: ${{ matrix.suite }} (${{ matrix.toolchain }})
     runs-on: ubuntu-latest
     # The development toolchain moves under us; a failure there is reported but
-    # does not block a merge.
+    # does not block a merge, nor cancel the other jobs.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
-          - toolchain: pinned
+          - suite: test
+            toolchain: pinned
             experimental: false
-          - toolchain: tip
+          - suite: test
+            toolchain: tip
             experimental: true
+          - suite: std
+            toolchain: pinned
+            experimental: false
     steps:
       - uses: actions/checkout@v4
 
@@ -66,40 +74,49 @@ jobs:
         run: make build
 
       - name: Test
+        if: matrix.suite == 'test'
         run: make test
 
+      - name: Test the standard library, rewritten
+        if: matrix.suite == 'std'
+        run: make test-std
+
       - name: Test tsvc (amd64, SIMD)
+        if: matrix.suite == 'test'
         run: make tsvc-test
 
       # ubuntu-26.04 has no qemu-user-static: qemu-user ships the static
       # emulators there, without the -static names the Makefile runs.
       - name: Install qemu-user
+        if: matrix.suite == 'test'
         run: |
           sudo apt-get update && sudo apt-get install -y qemu-user
           command -v qemu-aarch64-static || sudo ln -s "$(command -v qemu-aarch64)" /usr/local/bin/qemu-aarch64-static
           qemu-aarch64-static --version
 
       - name: Test (arm64, qemu)
+        if: matrix.suite == 'test'
         run: make test-qemu-arm64
 
       - name: Test tsvc (arm64, qemu)
+        if: matrix.suite == 'test'
         run: make tsvc-test-qemu-arm64
 
       # Generated files, formatting and lint are checked against the pinned
       # toolchain only: the capability table is generated from the toolchain's
       # own simd package, so tip would show a diff whenever it adds a method.
       - name: Check generated files and goldens are up to date
-        if: matrix.toolchain == 'pinned'
+        if: matrix.suite == 'test' && matrix.toolchain == 'pinned'
         run: |
           make test-update
           git diff --exit-code
 
       - name: Fmt
-        if: matrix.toolchain == 'pinned'
+        if: matrix.suite == 'test' && matrix.toolchain == 'pinned'
         run: |
           make fix
           git diff --exit-code
 
       - name: Lint
-        if: matrix.toolchain == 'pinned'
+        if: matrix.suite == 'test' && matrix.toolchain == 'pinned'
         run: make lint

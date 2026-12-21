@@ -2,7 +2,7 @@ export GOTOOLCHAIN ?= go1.28rc1
 
 .DEFAULT_GOAL := build
 
-.PHONY: build install test test-qemu-arm64 fix fmt lint ci bench bench-regen bench-fuzz fuzz-slow generate tsvc-test tsvc-test-qemu-arm64 tsvc-update tsvc-coverage-update tsvc-bench test-update
+.PHONY: build install test test-qemu-arm64 test-std fix fmt lint ci bench bench-regen bench-fuzz fuzz-slow generate tsvc-test tsvc-test-qemu-arm64 tsvc-update tsvc-coverage-update tsvc-bench test-update
 
 test: build
 	go test ./... -count=1 -race
@@ -12,6 +12,22 @@ test: build
 # several times as long, near go test's default 10m timeout on a CI runner.
 test-qemu-arm64: build
 	GOARCH=arm64 GOOS=linux CGO_ENABLED=0 go test ./... -count=1 -timeout=30m -exec=qemu-aarch64-static
+
+# The standard library packages with the most loops loopvec rewrites, and tests
+# that run them. None may be a dependency of simd or the runtime: the wrapper
+# rewrites nothing when a build tests one.
+STD_PKGS = archive/tar compress/lzw encoding/asn1 encoding/gob fmt go/printer \
+	html/template image image/draw image/png internal/fuzz internal/profile \
+	internal/zstd net net/http/internal/http2
+
+# Their tests, with loopvec-toolexec rewriting what they build. -a compiles every
+# package with this wrapper, so each one is logged, and the last command fails if
+# none of STD_PKGS was rewritten.
+test-std: build
+	log=$$(mktemp) && \
+	GOEXPERIMENT=simd LOOPVEC_TOOLEXEC_LOG="$$log" go test -a -short -count=1 -vet=off \
+		-toolexec="$(CURDIR)/bin/loopvec-toolexec" $(STD_PKGS) && \
+	grep -cE "^rewrote .* in ($$(echo $(STD_PKGS) | tr ' ' '|'))\$$" "$$log"
 
 bench-fuzz:
 	GOEXPERIMENT=simd go test ./bench/ -count=1 -run Fuzz
@@ -58,7 +74,7 @@ build:
 install:
 	go install . ./cmd/loopvec-toolexec
 
-ci: test-update test test-qemu-arm64 bench-fuzz tsvc-test tsvc-test-qemu-arm64
+ci: test-update test test-std test-qemu-arm64 bench-fuzz tsvc-test tsvc-test-qemu-arm64
 	$(MAKE) fix
 	git diff --exit-code
 	$(MAKE) lint
