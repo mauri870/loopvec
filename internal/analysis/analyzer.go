@@ -36,9 +36,10 @@ func Analyze(file *ast.File, info *types.Info, opts Options) []*loopir.Plan {
 		}
 		results := loopir.NamedResults(fn, info)
 		reserved := loopir.UsesReservedNames(fn)
+		labeled := labeledStmts(fn)
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			if stmt, ok := n.(ast.Stmt); ok {
-				if plan, _ := analyzeLoop(stmt, info, info.Scopes[file], results, reserved, opts.Plan()); plan != nil {
+				if plan, _ := analyzeLoop(stmt, info, info.Scopes[file], results, reserved, labeled[stmt], opts.Plan()); plan != nil {
 					plans = append(plans, plan)
 				}
 			}
@@ -56,11 +57,24 @@ func skipReason(fn *ast.FuncDecl) loopir.Reason {
 	return ""
 }
 
+// labeledStmts returns the statements of fn that carry a label.
+func labeledStmts(fn *ast.FuncDecl) map[ast.Stmt]bool {
+	labeled := map[ast.Stmt]bool{}
+	ast.Inspect(fn, func(n ast.Node) bool {
+		if l, ok := n.(*ast.LabeledStmt); ok {
+			labeled[l.Stmt] = true
+		}
+		return true
+	})
+	return labeled
+}
+
 // analyzeLoop lowers stmt, which must be a for or range statement, and plans
 // it. It returns the reason when the loop is not vectorizable. reserved is set
 // when the enclosing function uses a name that begins with an underscore (see
-// loopir.UsesReservedNames); file is the scope of the file stmt is in.
-func analyzeLoop(stmt ast.Stmt, info *types.Info, file *types.Scope, results map[types.Object]bool, reserved bool, plan loopir.Options) (*loopir.Plan, loopir.Reason) {
+// loopir.UsesReservedNames); labeled when stmt has a label; file is the scope of
+// the file stmt is in.
+func analyzeLoop(stmt ast.Stmt, info *types.Info, file *types.Scope, results map[types.Object]bool, reserved, labeled bool, plan loopir.Options) (*loopir.Plan, loopir.Reason) {
 	switch stmt.(type) {
 	case *ast.RangeStmt, *ast.ForStmt:
 	default:
@@ -74,6 +88,9 @@ func analyzeLoop(stmt ast.Stmt, info *types.Info, file *types.Scope, results map
 	if p == nil {
 		return nil, reason
 	}
+	if p.Search && labeled {
+		return nil, loopir.ReasonLabeledSearch
+	}
 	// The names are checked last, so that a loop that cannot be vectorized
 	// anyway keeps the reason that matters.
 	if reserved {
@@ -83,9 +100,9 @@ func analyzeLoop(stmt ast.Stmt, info *types.Info, file *types.Scope, results map
 	if file != nil {
 		scope = file.Innermost(stmt.Pos())
 	}
-	// Only the scalar loop that finishes a reduction declares the loop's variables
-	// again; the code for any other loop does not.
-	if loopir.ShadowsEmittedName(scope, stmt.Pos(), p.UsesMinMax()) || p.Full && loopir.HeaderShadowsName(stmt) {
+	// Only the scalar loop that finishes a reduction or a search declares the loop's
+	// variables again; the code for any other loop does not.
+	if loopir.ShadowsEmittedName(scope, stmt.Pos(), p.UsesMinMax()) || (p.Full || p.Search) && loopir.HeaderShadowsName(stmt) {
 		return nil, loopir.ReasonShadowedName
 	}
 	return p, reason

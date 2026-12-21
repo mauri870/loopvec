@@ -171,7 +171,7 @@ type Loop struct {
 	ValueRef *Ref
 }
 
-// Stmt is a statement of a loop body: a Store or a Let.
+// Stmt is a statement of a loop body: a Store, a Let, a Reduce or an Exit.
 type Stmt interface{ isStmt() }
 
 // Store writes Val to Dst[i].
@@ -196,6 +196,13 @@ type Reduce struct {
 	Val Value
 }
 
+// Exit is an if that leaves the loop, with a return or a break, in an iteration
+// where Cond holds. A loop made of these alone is a search: nothing happens in an
+// iteration where no Cond holds, so the vector code can skip whole vectors of them
+// and leave the rest to the original statements.
+type Exit struct{ Cond Value }
+
+func (Exit) isStmt()   {}
 func (Store) isStmt()  {}
 func (Let) isStmt()    {}
 func (Reduce) isStmt() {}

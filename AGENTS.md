@@ -131,7 +131,12 @@ safety argument stays structural:
   once *before* the loop, even when the loop would not run, so anything that
   can panic or has side effects (a call, an element read like `a[0]`, an
   integer division) is rejected.
-- The loop body must be a sequence of assignments. The emitted loop runs each
+- A search (`search`, `Exit`) is the one other body: only `if`s with no `else` that
+  end in `return` or `break`, over `0..len(s)` forward, every load at the index. The
+  vector code (`search.go`) is a separate function that skips whole vectors with no
+  match and returns where the original body starts, so nothing in a body runs
+  differently. It needs no dependence argument beyond the conditions being pure.
+- Otherwise the loop body must be a sequence of assignments. The emitted loop runs each
   statement over the whole vector before the next, which is the scalar order
   because every access is at the loop index, and every pair of distinct slices
   with one stored gets a runtime overlap check (over the elements the loop touches
