@@ -30,6 +30,7 @@ package (`GOEXPERIMENT=simd`). Three parts:
 make build   # ./bin/loopvec, ./bin/loopvec-toolexec
 make test    # full suite, -race
 make test-qemu-arm64  # full suite on arm64, under qemu
+make test-std  # tests of some standard library packages, rewritten by loopvec-toolexec
 make ci      # what CI runs, in one command (needs qemu-aarch64-static locally)
 ```
 
