@@ -51,6 +51,9 @@ type Plan struct {
 	// accumulators combined afterwards, since a zero-padded partial load is not
 	// the identity of every operation.
 	Full bool
+	// Search is set when the loop's statements are all exits (see Exit). The vector
+	// code is then a function that returns where the original loop should start.
+	Search bool
 	// Limit is the iteration limit as source text.
 	Limit string
 	// TripRef is the slice whose length limits the loop, when one does.
@@ -135,6 +138,16 @@ func NewPlan(l *Loop, opts Options) (*Plan, Reason) {
 			elem = reduce.Acc.Type()
 			break
 		}
+		if exit, ok := stmt.(Exit); ok {
+			// Every condition compares something loaded (see cond).
+			for _, leaf := range Leaves(exit.Cond) {
+				if load, ok := leaf.(*Load); ok {
+					elem = load.Ref.Elem
+					break
+				}
+			}
+			break
+		}
 	}
 	p := &Plan{Loop: l, SimdType: SimdType(elem)}
 	for _, stmt := range l.Body {
@@ -168,6 +181,12 @@ func NewPlan(l *Loop, opts Options) (*Plan, Reason) {
 			planned = PlanStmt{Acc: stmt.Acc, Op: stmt.Op, Root: Normalize(stmt.Val),
 				Sum: stmt.Op == OpAdd && hasMethod(elem, "ReduceSum")}
 			p.Full = true
+		case Exit:
+			if SimdType(elem) == "" {
+				return nil, ReasonUnsupportedType
+			}
+			planned = PlanStmt{Root: Normalize(stmt.Cond)}
+			p.Search = true
 		}
 		if reason := checkOps(elem, planned.Root); reason != "" {
 			return nil, reason

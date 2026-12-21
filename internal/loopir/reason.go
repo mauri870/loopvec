@@ -123,6 +123,9 @@ const (
 	// the function, so two clones in one package are declared twice (init@simd0
 	// redeclared in this block). golang/go#84077, fixed on tip after go1.28rc1.
 	ReasonInitSkipped Reason = "functions named init can be declared more than once, which the simd clones' names cannot"
+	// ReasonLabeledSearch covers a search loop with a label: its replacement is not
+	// a loop, so break and continue could not name it.
+	ReasonLabeledSearch Reason = "a search loop with a label is not rewritten"
 	// ReasonZeroFillSkipped covers dst[i] = 0: the compiler already turns
 	// this into memclr, which beats a vector loop, so it's left alone on
 	// purpose rather than for lack of support.
@@ -138,7 +141,7 @@ const (
 // shape.
 func (r Reason) Stage() string {
 	switch r {
-	case ReasonInitSkipped, ReasonReservedName, ReasonShadowedName:
+	case ReasonInitSkipped, ReasonReservedName, ReasonShadowedName, ReasonLabeledSearch:
 		return "analysis"
 	case ReasonUnsupportedOp, ReasonFloatMinMax, ReasonFloatReduction, ReasonMixedTypes, ReasonTooManySlices, ReasonShortLoop:
 		return "plan"

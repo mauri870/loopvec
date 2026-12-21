@@ -1,0 +1,126 @@
+# A loop is a search only when every statement is an if that leaves it. An
+# iteration that does anything else, or that goes on after a match, cannot be
+# skipped as part of a vector, and a replaced loop cannot keep its label.
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+! stderr .
+! exists ops_simd.go
+cmp ops.go ops.go.orig
+
+-- go.mod --
+module example.com/test
+
+go 1.28
+-- ops.go --
+package test
+
+func NoExit(s []uint8) (n int) {
+	for _, v := range s {
+		if v == 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func OtherStatement(s []uint8) (n int) {
+	for _, v := range s {
+		n++
+		if v == 0 {
+			return n
+		}
+	}
+	return n
+}
+
+func Else(s []uint8) bool {
+	for _, v := range s {
+		if v == 0 {
+			return true
+		} else {
+			return false
+		}
+	}
+	return false
+}
+
+func Continue(s []uint8, skip bool) int {
+	for i, v := range s {
+		if v == 0 {
+			if skip {
+				continue
+			}
+			return i
+		}
+	}
+	return -1
+}
+
+func Labeled(s []uint8) (n int) {
+here:
+	for i, v := range s {
+		if v == 0 {
+			n = i
+			break here
+		}
+	}
+	return n
+}
+
+func Offset(s []uint8) int {
+	for i := range s {
+		if s[i+1] == 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+func Index(s []uint8) int {
+	for i, v := range s {
+		if i > 0 && v == 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+func Reverse(s []uint8) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		if s[i] == 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+func Prefix(s []uint8, n int) int {
+	for i := range n {
+		if s[i] == 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+func String(s string) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+type celsius float32
+
+func Named(s []celsius) int {
+	for i, v := range s {
+		if v > 100 {
+			return i
+		}
+	}
+	return -1
+}

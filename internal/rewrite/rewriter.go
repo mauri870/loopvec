@@ -71,15 +71,25 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 	}
 	needsOverlapHelper := false
 	needsSimd := false
+	var helpers []string
 
 	for _, plan := range plans {
 		stmtNode := plan.Loop.Node
 
-		repl, pre, err := generateReplacement(plan, fset, len(replacements))
+		var repl, pre, helper string
+		var err error
+		if plan.Search {
+			repl, helper, err = generateSearch(plan, fset, file, src)
+		} else {
+			repl, pre, err = generateReplacement(plan, fset, len(replacements))
+		}
 		if err != nil {
 			continue
 		}
 		needsSimd = needsSimd || !plan.Copy
+		if helper != "" {
+			helpers = append(helpers, helper)
+		}
 
 		// The vector code is only right for some inputs. Which, the program decides
 		// when it runs, and it runs the loop as it was written for the others.
@@ -153,6 +163,10 @@ func File(fset *token.FileSet, file *ast.File, info *types.Info, src []byte, opt
 			return Result{}, err
 		}
 		result = ensureOverlapHelper(result)
+	}
+
+	for _, helper := range helpers {
+		result = append(result, helper...)
 	}
 
 	// Add build tag if not present.
@@ -259,6 +273,11 @@ func conditions(plan *loopir.Plan) []string {
 	}
 	if !plan.NonEmpty && (plan.Start != "0" || plan.TripRef == nil) {
 		conds = append(conds, plan.Limit+" > "+plan.Start)
+	}
+	// Below this length a search is left to the original loop, which then pays
+	// neither a call nor the dispatch on the vector width.
+	if plan.Search {
+		conds = append(conds, fmt.Sprintf("%s >= %d", plan.Limit, minSearch))
 	}
 	for _, access := range plan.Checked {
 		length := "len(" + access.Ref.Text() + ")"

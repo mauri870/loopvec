@@ -35,6 +35,7 @@ func AnalyzeExplain(fset *token.FileSet, file *ast.File, info *types.Info, opts 
 		skip := skipReason(fn)
 		results := loopir.NamedResults(fn, info)
 		reserved := loopir.UsesReservedNames(fn)
+		labeled := labeledStmts(fn)
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			var body *ast.BlockStmt
 			switch stmt := n.(type) {
@@ -45,7 +46,7 @@ func AnalyzeExplain(fset *token.FileSet, file *ast.File, info *types.Info, opts 
 			default:
 				return true
 			}
-			plan, reason := analyzeLoop(n.(ast.Stmt), info, info.Scopes[file], results, reserved, opts.Plan())
+			plan, reason := analyzeLoop(n.(ast.Stmt), info, info.Scopes[file], results, reserved, labeled[n.(ast.Stmt)], opts.Plan())
 			lowered := plan != nil || reason.Stage() != "lower"
 			if !lowered && !hasIndexedAssignment(body) {
 				return true

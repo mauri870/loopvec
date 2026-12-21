@@ -38,6 +38,7 @@ operations that lower to **AVX-512/AVX2/NEON** depending on the target CPU:
 | `for i := range dst { dst[i] = k }` | fill from a variable or constant |
 | `for i := range a { sum += a[i] * b[i] }` | integer reduction (`+ * & \| ^ min max`); float sum and product with `-fp-reassoc` |
 | `for _, v := range a { if v > m { m = v } }` | integer min or max written as an `if`, the same as `m = max(m, v)` |
+| `for i, v := range s { if v == x { return i } }`, `if a[i] != b[i] { return false }` | early-exit search; see below |
 | `for i := 0; i < len(s); i++ { ... }` | three-clause for (all body shapes above) |
 | `for i := len(s) - 1; i >= 0; i-- { ... }` | reverse three-clause for (rewritten to run forward) |
 | `for i := 0; i < n; i++ { ... }`, `for i := range n { ... }` | explicit int limit; slices are length-checked first |
@@ -58,6 +59,15 @@ Also `math.Abs` and `math.Sqrt` (a `float32` loop writes `float32(math.Sqrt(floa
 Note: `*` is not supported for `int64` and `uint64` (no SIMD multiply for 64-bit integers).
 Zero fills (`dst[i] = 0`) are left alone: the compiler already turns them into `memclr`,
 which is faster than a vector loop.
+
+**Search loops**, whose body is only `if`s that `return` or `break`, are not
+run in vectors. A vector loop skips the chunks where no element meets a
+condition, and the original statements run from the first chunk that has one. It
+may therefore read up to a vector past the exit, within the slice, which is a
+data race if another goroutine is writing those elements.
+Slices shorter than 64 elements run the original loop. On a Ryzen 9 9950X3D, a
+byte search over 1024 elements with no match goes from 199 ns to 9 ns, while one
+that matches at index 5 goes from 1 ns to 3.6 ns.
 
 **Copy loops** become `copy(dst, src)`. The compiler does this for zero fills but
 not for copies, and `copy` is 4-10x faster from 64 elements up. Overlapping

@@ -42,4 +42,4 @@ func main() {
 -65536 [2 3 255 0 0] <nil>
 300 [2 2 1 44] <nil>
 -- log.want --
-rewrote 2 loop(s) in encoding/asn1
+rewrote 3 loop(s) in encoding/asn1

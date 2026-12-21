@@ -1,0 +1,448 @@
+# A loop over a slice whose body is only ifs that return or break is a search.
+# Each is rewritten to call a function that skips whole vectors in which no lane
+# meets a condition; the original body runs from there, so what the loop finds,
+# the state it leaves and where it panics are unchanged. Under 64 elements the
+# original loop runs. The inputs put the first match at each side of vector and
+# length boundaries, and have none.
+
+# The scalar program is the reference behavior.
+exec go run ./testmain
+cp stdout scalar.out
+
+cp ops.go ops.go.orig
+loopvec -split .
+! stdout .
+cmpenv stderr stderr.want
+cmp ops_simd.go ops_simd.go.want
+cmp ops.go ops.go.guarded
+
+# The simd build must behave identically at every vector width.
+env GOEXPERIMENT=simd
+exec go run ./testmain
+cmp stdout scalar.out
+env GODEBUG=simd=128
+exec go run ./testmain
+cmp stdout scalar.out
+env GODEBUG=simd=256
+exec go run ./testmain
+cmp stdout scalar.out
+
+-- go.mod --
+module example.com/test
+
+go 1.28
+-- ops.go --
+package test
+
+import "errors"
+
+func Index(s []uint8, x uint8) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return -1
+}
+
+// Valid has two conditions that leave in different ways, and a comment the
+// rewrite keeps.
+func Valid(s []uint8) (n int, err error) {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			// Not ASCII.
+			err = errors.New("not ascii")
+			return
+		}
+		if s[i] < ' ' || s[i] == 0x7f {
+			n = i
+			break
+		}
+	}
+	return n, err
+}
+
+func Equal(a, b []int32) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func AnyNotOne(s []float64) (found bool) {
+	for _, v := range s {
+		if v != 1 {
+			found = true
+			break
+		}
+	}
+	return found
+}
+
+func FirstAtMost(s []float32, limit, scale float32) int {
+	for i, v := range s {
+		if v <= limit*scale {
+			return i
+		}
+	}
+	return -1
+}
+
+type Set struct{ keys []uint64 }
+
+func (s *Set) Has(k uint64) bool {
+	for range 1 {
+		for _, key := range s.keys {
+			if key == k {
+				return true
+			}
+		}
+	}
+	return false
+}
+-- testmain/main.go --
+package main
+
+import (
+	"fmt"
+	"math"
+
+	"example.com/test"
+)
+
+// try prints the result of f, or the panic it ends in.
+func try(f func() any) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Println("panic:", r)
+		}
+	}()
+	fmt.Println(f())
+}
+
+func main() {
+	for _, n := range []int{0, 1, 15, 63, 64, 65, 127, 128, 129, 300} {
+		for _, at := range []int{-1, 0, 1, 15, 16, 31, 32, 62, 63, 64, 65, 127, 128, n - 2, n - 1} {
+			s, a, b := make([]uint8, n), make([]int32, n), make([]int32, n)
+			f64, f32 := make([]float64, n), make([]float32, n)
+			keys := make([]uint64, n)
+			for i := range n {
+				s[i] = 'a'
+				a[i], b[i] = int32(i), int32(i)
+				f64[i], f32[i] = 1, 100
+				keys[i] = uint64(i + 1)
+			}
+			hit := at >= 0 && at < n
+			if hit {
+				s[at], b[at], f64[at], f32[at], keys[at] = 0x7f, -1, math.NaN(), float32(math.Copysign(0, -1)), 1<<63
+			}
+			fmt.Println(n, at, test.Index(s, 0x7f), test.Equal(a, b), test.AnyNotOne(f64), test.FirstAtMost(f32, 0, 2), (&test.Set{}).Has(1))
+			try(func() any { return (&test.Set{}).Has(1 << 63) })
+			fmt.Println(test.Valid(s))
+			if hit {
+				s[at] = 0x80
+				fmt.Println(test.Valid(s))
+				f32[at] = float32(math.NaN())
+				fmt.Println(test.FirstAtMost(f32, 0, 2))
+			}
+			// A shorter second slice panics at the same index, unless the
+			// loop leaves before it gets there.
+			try(func() any { return test.Equal(a, b[:n/2]) })
+		}
+	}
+	var none *test.Set
+	try(func() any { return none.Has(1) })
+}
+-- stderr.want --
+loopvec: rewrote 6 loop(s) in $WORK/ops.go
+-- ops_simd.go.want --
+//go:build goexperiment.simd
+
+package test
+
+import (
+	"errors"
+	"simd"
+)
+
+func Index(s []uint8, x uint8) int {
+	if len(s) >= 64 {
+		for i := _loopvecSearch_Index_6_2(s, x, len(s)); uint(i) < uint(len(s)); i++ {
+			v := s[i]
+			if v == x {
+				return i
+			}
+
+		}
+	} else {
+		for i, v := range s {
+			if v == x {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// Valid has two conditions that leave in different ways, and a comment the
+// rewrite keeps.
+func Valid(s []uint8) (n int, err error) {
+	if len(s) >= 64 {
+		for i := _loopvecSearch_Valid_17_2(s, 0x80, ' ', 0x7f, len(s)); uint(i) < uint(len(s)); i++ {
+			if s[i] >= 0x80 {
+				// Not ASCII.
+				err = errors.New("not ascii")
+				return
+			}
+			if s[i] < ' ' || s[i] == 0x7f {
+				n = i
+				break
+			}
+
+		}
+	} else {
+		for i := 0; i < len(s); i++ {
+			if s[i] >= 0x80 {
+				// Not ASCII.
+				err = errors.New("not ascii")
+				return
+			}
+			if s[i] < ' ' || s[i] == 0x7f {
+				n = i
+				break
+			}
+		}
+	}
+	return n, err
+}
+
+func Equal(a, b []int32) bool {
+	if len(a) >= 64 && len(a) <= len(b) {
+		for i := _loopvecSearch_Equal_32_2(a, b, len(a)); uint(i) < uint(len(a)); i++ {
+			if a[i] != b[i] {
+				return false
+			}
+
+		}
+	} else {
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func AnyNotOne(s []float64) (found bool) {
+	if len(s) >= 64 {
+		for _k := _loopvecSearch_AnyNotOne_41_2(s, 1, len(s)); uint(_k) < uint(len(s)); _k++ {
+			v := s[_k]
+			if v != 1 {
+				found = true
+				break
+			}
+
+		}
+	} else {
+		for _, v := range s {
+			if v != 1 {
+				found = true
+				break
+			}
+		}
+	}
+	return found
+}
+
+func FirstAtMost(s []float32, limit, scale float32) int {
+	if len(s) >= 64 {
+		for i := _loopvecSearch_FirstAtMost_51_2(s, limit*scale, len(s)); uint(i) < uint(len(s)); i++ {
+			v := s[i]
+			if v <= limit*scale {
+				return i
+			}
+
+		}
+	} else {
+		for i, v := range s {
+			if v <= limit*scale {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+type Set struct{ keys []uint64 }
+
+func (s *Set) Has(k uint64) bool {
+	for range 1 {
+		if len(s.keys) >= 64 {
+			_ss_keys := s.keys
+			for _k := _loopvecSearch_Set_Has_63_3(_ss_keys, k, len(s.keys)); uint(_k) < uint(len(s.keys)); _k++ {
+				key := s.keys[_k]
+				if key == k {
+					return true
+				}
+
+			}
+		} else {
+			for _, key := range s.keys {
+				if key == k {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func _loopvecSearch_Index_6_2(_s1 []uint8, _c1 uint8, _n int) (_i int) {
+	_vc1 := simd.BroadcastUint8s(_c1)
+	_lanes := simd.BroadcastUint8s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadUint8s(_s1[_i:])
+		if _v1.Equal(_vc1).Any() {
+			break
+		}
+	}
+	return _i
+}
+
+func _loopvecSearch_Valid_17_2(_s1 []uint8, _c1 uint8, _c2 uint8, _c3 uint8, _n int) (_i int) {
+	_vc1 := simd.BroadcastUint8s(_c1)
+	_vc2 := simd.BroadcastUint8s(_c2)
+	_vc3 := simd.BroadcastUint8s(_c3)
+	_lanes := simd.BroadcastUint8s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadUint8s(_s1[_i:])
+		if _v1.GreaterEqual(_vc1).Or(_v1.Less(_vc2).Or(_v1.Equal(_vc3))).Any() {
+			break
+		}
+	}
+	return _i
+}
+
+func _loopvecSearch_Equal_32_2(_s1 []int32, _s2 []int32, _n int) (_i int) {
+	_lanes := simd.BroadcastInt32s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadInt32s(_s1[_i:])
+		_v2 := simd.LoadInt32s(_s2[_i:])
+		if _v1.NotEqual(_v2).Any() {
+			break
+		}
+	}
+	return _i
+}
+
+func _loopvecSearch_AnyNotOne_41_2(_s1 []float64, _c1 float64, _n int) (_i int) {
+	_vc1 := simd.BroadcastFloat64s(_c1)
+	_lanes := simd.BroadcastFloat64s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadFloat64s(_s1[_i:])
+		if _v1.NotEqual(_vc1).Any() {
+			break
+		}
+	}
+	return _i
+}
+
+func _loopvecSearch_FirstAtMost_51_2(_s1 []float32, _c1 float32, _n int) (_i int) {
+	_vc1 := simd.BroadcastFloat32s(_c1)
+	_lanes := simd.BroadcastFloat32s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadFloat32s(_s1[_i:])
+		if _v1.LessEqual(_vc1).Any() {
+			break
+		}
+	}
+	return _i
+}
+
+func _loopvecSearch_Set_Has_63_3(_s1 []uint64, _c1 uint64, _n int) (_i int) {
+	_vc1 := simd.BroadcastUint64s(_c1)
+	_lanes := simd.BroadcastUint64s(0).Len()
+	for ; _i+_lanes <= _n; _i += _lanes {
+		_v1 := simd.LoadUint64s(_s1[_i:])
+		if _v1.Equal(_vc1).Any() {
+			break
+		}
+	}
+	return _i
+}
+-- ops.go.guarded --
+//go:build !goexperiment.simd
+
+package test
+
+import "errors"
+
+func Index(s []uint8, x uint8) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return -1
+}
+
+// Valid has two conditions that leave in different ways, and a comment the
+// rewrite keeps.
+func Valid(s []uint8) (n int, err error) {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			// Not ASCII.
+			err = errors.New("not ascii")
+			return
+		}
+		if s[i] < ' ' || s[i] == 0x7f {
+			n = i
+			break
+		}
+	}
+	return n, err
+}
+
+func Equal(a, b []int32) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func AnyNotOne(s []float64) (found bool) {
+	for _, v := range s {
+		if v != 1 {
+			found = true
+			break
+		}
+	}
+	return found
+}
+
+func FirstAtMost(s []float32, limit, scale float32) int {
+	for i, v := range s {
+		if v <= limit*scale {
+			return i
+		}
+	}
+	return -1
+}
+
+type Set struct{ keys []uint64 }
+
+func (s *Set) Has(k uint64) bool {
+	for range 1 {
+		for _, key := range s.keys {
+			if key == k {
+				return true
+			}
+		}
+	}
+	return false
+}

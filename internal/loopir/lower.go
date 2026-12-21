@@ -455,6 +455,9 @@ func (l *lowerer) body(node ast.Stmt, block *ast.BlockStmt, trip Trip, step int6
 	}
 	l.temps = map[types.Object]*Temp{}
 	l.reduced = map[types.Object]bool{}
+	if loop, ok := l.search(node, block, trip, step); ok {
+		return loop, ""
+	}
 
 	body := make([]Stmt, 0, len(block.List))
 	for _, stmt := range block.List {
@@ -616,6 +619,93 @@ func (l *lowerer) body(node ast.Stmt, block *ast.BlockStmt, trip Trip, step int6
 	return loop, ""
 }
 
+// search lowers a loop over the whole of a slice whose body is only ifs that
+// leave it, such as
+//
+//	for i, v := range s {
+//		if v == x {
+//			return i
+//		}
+//	}
+//
+// The vector code never runs a body. It skips whole vectors in which no lane meets
+// any condition, and the original statements carry on from there, so the exit, the
+// iteration it happens in and what it does are the scalar loop's. A skipped
+// iteration does nothing in the scalar loop either: there is no else, and a
+// condition has no side effect and cannot panic once the slices are known to be
+// long enough.
+//
+// ok is false for any other loop, which is then lowered as usual and reports the
+// reason it would have.
+func (l *lowerer) search(node ast.Stmt, block *ast.BlockStmt, trip Trip, step int64) (*Loop, bool) {
+	if step != 1 || trip.Slice == nil || trip.Start != "0" {
+		return nil, false
+	}
+	body := make([]Stmt, 0, len(block.List))
+	for _, stmt := range block.List {
+		s, ok := stmt.(*ast.IfStmt)
+		if !ok || s.Init != nil || s.Else != nil || !leavesLoop(s.Body) {
+			return nil, false
+		}
+		cond, reason := l.cond(s.Cond)
+		if reason != "" || !searchable(cond) {
+			return nil, false
+		}
+		body = append(body, Exit{Cond: cond})
+	}
+	loop := &Loop{Node: node, Ind: Induction{Var: l.iv, Step: step, Trip: trip}, Body: body}
+	return loop, true
+}
+
+// leavesLoop reports whether every run of block ends by leaving the loop around
+// it: it ends in a return or a break, and nothing in it continues the loop or
+// jumps elsewhere. It must also declare no label, since the rewrite copies it.
+func leavesLoop(block *ast.BlockStmt) bool {
+	if len(block.List) == 0 {
+		return false
+	}
+	switch last := block.List[len(block.List)-1].(type) {
+	case *ast.ReturnStmt:
+	case *ast.BranchStmt:
+		if last.Tok != token.BREAK {
+			return false
+		}
+	default:
+		return false
+	}
+	ok := true
+	ast.Inspect(block, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.BranchStmt:
+			ok = ok && n.Tok == token.BREAK
+		case *ast.LabeledStmt:
+			ok = false
+		}
+		return ok
+	})
+	return ok
+}
+
+// searchable reports whether v can be computed in a function of its own that is
+// given the slices and the invariants: every load is at the loop index, and there
+// is no shift, whose count is a variable of the loop's function.
+func searchable(v Value) bool {
+	switch v := v.(type) {
+	case *Load:
+		return v.Off == ""
+	case *Shift:
+		return false
+	}
+	for _, child := range Children(v) {
+		if !searchable(child) {
+			return false
+		}
+	}
+	return true
+}
+
 // stmtValue is the expression a statement computes.
 func stmtValue(stmt Stmt) Value {
 	switch stmt := stmt.(type) {
@@ -625,6 +715,8 @@ func stmtValue(stmt Stmt) Value {
 		return stmt.Val
 	case Reduce:
 		return stmt.Val
+	case Exit:
+		return stmt.Cond
 	}
 	return nil
 }
